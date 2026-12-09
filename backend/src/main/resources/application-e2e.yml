@@ -1,0 +1,4 @@
+# E2E 테스트 전용(CI). 테스트 로그인 엔드포인트 등은 이 프로필에서만 등록한다.
+spring:
+  flyway:
+    clean-disabled: false

@@ -27,7 +27,10 @@ backend/    Spring Boot 4.2 · Kotlin · JDK 25 · Gradle(Kotlin DSL)
 frontend/   Next.js 16 · TypeScript · Node 26 · Yarn 4
 deploy/     docker-compose(운영 / 개발 DB), Tailscale serve 설정, 백업 스크립트 — 값은 전부 자리표시자
 ```
-정확한 버전의 기준은 `backend/build.gradle.kts`, `frontend/package.json`(`packageManager`, `engines`), `frontend/.nvmrc`다. 이 파일의 숫자와 다르면 빌드 파일이 맞다.
+정확한 버전의 기준은 `backend/build.gradle.kts`, `backend/gradle/wrapper/gradle-wrapper.properties`, `frontend/package.json`(`packageManager`, `engines`), `frontend/.nvmrc`다. 이 파일의 숫자와 다르면 빌드 파일이 맞다.
+- 백엔드 패키지: `io.github.jonghwanwon.budgetminister`. Spring Boot 4는 스타터 이름이 바뀌었다(`spring-boot-starter-webmvc`, `-flyway`, `-security-oauth2-client`, 테스트는 `-webmvc-test` 등 모듈별). Jackson 3(`tools.jackson.*`), Testcontainers 2(`org.testcontainers.postgresql.PostgreSQLContainer`).
+- MyBatis starter 4.1.0은 Boot 4.1 기준 빌드라 Boot 4.2에서 동작은 `integrationTest`(CI)로 확인한다.
+- 프론트: Next.js 16은 학습 데이터와 다를 수 있다. 코드를 쓰기 전에 `frontend/node_modules/next/dist/docs/`의 해당 문서를 확인한다(`frontend/AGENTS.md`).
 
 ## 명령어
 Windows에서는 `./gradlew` 대신 `gradlew.bat`.
@@ -37,17 +40,17 @@ Windows에서는 `./gradlew` 대신 `gradlew.bat`.
 ./gradlew bootRun                 # 개발 실행 (SPRING_PROFILES_ACTIVE=dev → NAS 개발 DB)
 ./gradlew test                    # 단위 테스트 (DB 불필요, 로컬에서 실행)
 ./gradlew integrationTest         # 통합 테스트 (Testcontainers — Docker 필요, CI에서 실행)
-./gradlew ktlintCheck detekt      # 정적 분석
-./gradlew build                   # 전체 빌드
+./gradlew build                   # 전체 빌드 (integrationTest 제외하려면 -x integrationTest)
+# 정적 분석(ktlint/detekt)은 보류 중 — Kotlin 2.4 호환 문제. build.gradle.kts의 TODO 참고
 
 # 프론트 (frontend/)
 yarn install --immutable
 yarn dev                          # http://localhost:3000, /api/* 는 localhost:8080 으로 프록시
-yarn test                         # Vitest
+yarn test                         # Vitest (설정: vitest.config.mts)
 yarn lint
 yarn build
-yarn e2e                          # Playwright (CI에서 실행 — 백엔드 e2e 프로필 + CI DB)
-yarn gen:api                      # 백엔드 OpenAPI(/api/docs) → src/api/schema.d.ts 재생성
+yarn e2e                          # (M4에서 추가) Playwright (CI에서 실행 — 백엔드 e2e 프로필 + CI DB)
+yarn gen:api                      # (M2에서 추가) 백엔드 OpenAPI(/api/docs) → src/api/schema.d.ts 재생성
 ```
 코드를 바꾼 뒤에는 관련 테스트와 정적 분석을 돌리고, 결과(실패 포함)를 그대로 보고한다.
 
@@ -125,7 +128,11 @@ LEFT JOIN CATEGORY      B
 - API 호출은 `src/api/`의 생성 타입 + fetch 래퍼로만(CSRF 헤더 `X-XSRF-TOKEN`, 401 → `/login`). API가 바뀌면 `yarn gen:api`.
 - 금액·비율 계산을 화면에서 다시 하지 않는다. 서버 값을 표시만 한다(표시 함수 `won`/`man`/`m1`은 `src/lib/money.ts`).
 - 엑셀 파싱(`src/features/import/parse.ts`)은 브라우저에서만. 원본 파일을 서버로 보내지 않고, "가계부" 시트만 읽으며 "뱅샐현황" 시트는 열지 않는다.
-- 디자인: 흰 바탕·검정·시그널 레드, 숫자는 Archivo·본문은 Noto Sans KR, 컨트롤 최소 높이 44px, 폭 360px에서 가로 스크롤 없음. 토큰은 `04_화면설계서.md` 7절.
+- 디자인: 흰 바탕·검정·시그널 레드, 숫자는 Archivo(`.num`)·본문은 Noto Sans KR, 컨트롤 최소 높이 44px, 모서리 0, 폭 360px에서 가로 스크롤 없음. 토큰은 `04_화면설계서.md` 7절 → `src/app/globals.css`.
+- 스타일은 **Tailwind CSS 4 + shadcn/ui**. 색은 토큰 유틸(`text-signal`, `bg-soft`, `border-line`, `text-mut`, `bg-fixed`)만 쓰고 임의 색(hex)을 컴포넌트에 직접 쓰지 않는다. MUI 등 다른 UI 라이브러리는 추가하지 않는다.
+- shadcn 부품 추가: `yarn dlx shadcn@4.24.1 add <이름>` → `src/components/ui`. **추가 후 `cn` import가 `@/lib/utils`인지 확인**(CLI가 엉뚱한 npm 패키지 `cn`을 넣은 적이 있음)하고, 높이·테두리를 기존 부품(button/select/input)과 맞춘다.
+- 공용 조각은 `src/components/kit.tsx`(KPI, 구분 칩, 사람 배지, 막대 목록), 화면별 코드는 `src/features/<화면>/`.
+- `src/mocks/`는 백엔드 연결 전 가짜 API(2026-11-01~12-09 더미 데이터, 응답 형태는 06장). 집계는 mocks 안에서만 하고 화면 컴포넌트는 표시만 한다. API가 생기면 mocks 호출을 `src/api/` 클라이언트로 바꾸고 mocks는 지운다.
 - 서비스 워커는 정적 파일만 캐시하고 `/api/**` 응답은 캐시하지 않는다.
 
 ## 도메인 핵심 (자세한 건 02장)
