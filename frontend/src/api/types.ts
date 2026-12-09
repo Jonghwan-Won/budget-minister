@@ -1,0 +1,164 @@
+// API 응답 형태 (06_API_명세.md). 백엔드가 생기면 OpenAPI 생성 타입(schema.d.ts)으로 대체한다.
+
+export type Nature = "income" | "saving" | "fixed" | "variable";
+export type TxKind = "income" | "expense" | "transfer" | "hidden";
+export type GroupType = "income" | "saving" | "consumption";
+
+export interface Member {
+  id: string;
+  displayName: string;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  nature: Nature;
+  count: number;
+}
+
+export interface CategoryGroup {
+  id: string;
+  name: string;
+  type: GroupType;
+  isProtected: boolean;
+  budget: number | null;
+  budgetHistory: { from: string | null; amount: number }[];
+  categories: Category[];
+  count: number;
+}
+
+export interface Transaction {
+  id: string;
+  memberId: string;
+  date: string; // YYYY-MM-DD
+  time: string; // HH:mm:ss
+  kind: TxKind;
+  nature: Nature | null;
+  category: { id: string; name: string; groupName: string } | null;
+  excludeReason: string | null;
+  description: string;
+  amount: number; // 원, 환불은 음수
+  discount: number;
+  paymentMethod: string;
+  source: "manual" | "import";
+}
+
+export interface Kpi {
+  income: number;
+  saving: number;
+  fixed: number;
+  variable: number;
+  balance: number;
+  kept: number;
+  savingRate: number;
+  consumptionRate: number;
+}
+
+export type RecurringStatus = "paid" | "amount_diff" | "pending" | "missed" | "skipped";
+
+export interface RecurringRow {
+  itemId: string;
+  name: string;
+  memberId: string;
+  nature: "fixed" | "saving";
+  dayOfMonth: number;
+  installment: { current: number; total: number; last: boolean } | null;
+  expectedAmount: number;
+  actualAmount: number | null;
+  status: RecurringStatus;
+}
+
+export interface MonthlyReport {
+  month: string; // YYYY-MM
+  kpi: Kpi & { noSpendDays: number; goal: number; goalMet: boolean };
+  calendar: { date: string; variable: number; noSpend: boolean; future: boolean }[];
+  budgets: {
+    groupId: string;
+    name: string;
+    spent: number;
+    budget: number;
+    budgetSource: "base" | "version" | "override";
+    remaining: number;
+    prevSpent: number;
+  }[];
+  recurring: {
+    summary: { expected: number; paid: number; remaining: number };
+    items: RecurringRow[];
+    unregistered: { transactionId: string; description: string; amount: number; nature: Nature }[];
+  };
+  memo: string;
+}
+
+export interface YearlyReport {
+  year: number;
+  goal: number;
+  totals: Kpi;
+  headline: { avgConsumption: number; avgKept: number };
+  goalHit: { hit: number; of: number };
+  months: { month: number; hasData: boolean; income: number; saving: number; fixed: number; variable: number; kept: number }[];
+  table: { label: string; level: "head" | "group"; values: Record<number, number>; total: number; avg: number }[];
+  topSubcategories: { label: string; amount: number }[];
+  byPaymentMethod: { label: string; amount: number }[];
+  byMember: { memberId: string; amount: number }[];
+  projection: { monthsLeft: number; yearEnd: number; plus1y: number; plus3y: number; plus5y: number; goal1y: number };
+}
+
+export interface SavedView {
+  id: string;
+  name: string;
+  nature?: Nature;
+  filters?: [string, string][]; // [대분류, 소분류 | "*"]
+}
+
+export interface RecurringItem {
+  id: string;
+  name: string;
+  memberId: string;
+  groupName: string;
+  categoryName: string;
+  nature: "fixed" | "saving";
+  expectedAmount: number;
+  cycle: "monthly" | "every_n_months" | "yearly";
+  dayOfMonth: number;
+  keywords: string[];
+  startMonth: string;
+  endMonth: string | null;
+  totalInstallments: number | null;
+  isActive: boolean;
+}
+
+export type ImportStatus = "new" | "changed" | "suspect" | "excluded" | "duplicate";
+
+export interface ImportPreviewRow {
+  index: number;
+  status: ImportStatus;
+  selected: boolean;
+  date: string;
+  time: string;
+  description: string;
+  paymentMethod: string;
+  raw: { type: string; cat: string; raw: number };
+  result: { groupName: string | null; categoryName: string | null; nature: Nature | null; reason: string; excludeReason: string | null };
+  existingDescription?: string;
+}
+
+export interface ImportBatch {
+  id: string;
+  memberId: string;
+  fileName: string;
+  importedAt: string;
+  added: number;
+  hidden: number;
+  updated: number;
+  skipped: number;
+}
+
+export interface Rule {
+  id: string;
+  keyword: string;
+  matchType: "contains" | "equals" | "prefix";
+  groupName: string;
+  categoryName: string;
+  nature: Nature;
+  isDefault: boolean;
+}

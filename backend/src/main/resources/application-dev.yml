@@ -1,0 +1,10 @@
+# 개발(로컬 bootRun → NAS 개발 DB). 접속 정보는 환경변수로:
+#   SPRING_DATASOURCE_URL=jdbc:postgresql://<개발 DB 호스트>:5432/budget_minister_dev
+#   SPRING_DATASOURCE_USERNAME / SPRING_DATASOURCE_PASSWORD
+spring:
+  flyway:
+    clean-disabled: false # 개발 DB만 초기화 허용
+
+logging:
+  level:
+    io.github.jonghwanwon.budgetminister: debug

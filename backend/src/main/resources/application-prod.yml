@@ -1,0 +1,8 @@
+# 운영(NAS). 접속 정보·비밀값은 NAS의 .env → 컨테이너 환경변수로만 주입한다.
+spring:
+  flyway:
+    clean-disabled: true
+
+logging:
+  level:
+    root: info
