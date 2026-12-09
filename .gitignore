@@ -1,0 +1,57 @@
+# ---- 비밀값·로컬 설정 (절대 커밋 금지) ----
+.env
+.env.*
+!.env.example
+!**/.env.example
+*.local.*
+*.local
+backend/.env.dev
+frontend/.env.local
+
+# ---- OS / IDE ----
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/*
+!.idea/codeStyles/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+
+# ---- Backend (Gradle / Kotlin) ----
+.gradle/
+**/build/
+!**/src/**/build/
+.kotlin/
+*.class
+*.log
+hs_err_pid*
+
+# ---- Frontend (Next.js / Yarn 4) ----
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/sdks
+!.yarn/versions
+.pnp.*
+playwright-report/
+test-results/
+
+# ---- Deploy (NAS 쪽 실제 데이터는 저장소에 두지 않음) ----
+deploy/**/ts/state/
+deploy/**/pg/
+deploy/**/backup/
+*.dump
+
+# ---- 개인 데이터 ----
+*.xlsx
+*.xls
+!**/test/resources/fixtures/**/*.xlsx
+!**/e2e/fixtures/**/*.xlsx
