@@ -18,11 +18,10 @@ desktop.ini
 .vscode/*
 !.vscode/extensions.json
 
-# ---- Backend (Gradle / Kotlin) ----
+# ---- Backend (Gradle / Java) ----
 .gradle/
 **/build/
 !**/src/**/build/
-.kotlin/
 *.class
 *.log
 hs_err_pid*
