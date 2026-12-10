@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { SettingsView } from "@/features/settings/SettingsView";
+import { SettingsView } from "@/demo/settings/SettingsView";
 
 export const metadata: Metadata = { title: "설정 · 가계부장관" };
 

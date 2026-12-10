@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CategoriesView } from "@/features/categories/CategoriesView";
+import { CategoriesView } from "@/demo/categories/CategoriesView";
 
 export const metadata: Metadata = { title: "항목 관리 · 가계부장관" };
 

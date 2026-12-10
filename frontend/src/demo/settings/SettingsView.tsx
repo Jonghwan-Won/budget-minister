@@ -4,6 +4,7 @@ import { useState } from "react";
 import { MemberBadge, SectionTitle } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { CheckField } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -63,10 +64,10 @@ export function SettingsView() {
                   </TableCell>
                   <TableCell className="text-sm">{m.role === "owner" ? "그룹장" : "구성원"}</TableCell>
                   <TableCell>
-                    <label className="flex min-h-11 items-center gap-2 text-sm">
+                    <CheckField>
                       <Checkbox defaultChecked={m.included} disabled={!isOwner} aria-label={`${m.displayName} 합산 포함`} />
                       {isOwner ? "포함" : m.included ? "포함" : "제외"}
-                    </label>
+                    </CheckField>
                   </TableCell>
                 </TableRow>
               ))}
@@ -81,9 +82,9 @@ export function SettingsView() {
           </div>
 
           <div className="mt-6 border-t-2 border-line pt-3">
-            <label className="flex min-h-11 items-center gap-2 text-sm">
+            <CheckField>
               <Checkbox defaultChecked={myMember?.shareByDefault} aria-label="새 내역 그룹에 반영 기본값" />새 내역을 {group.name}에 반영(입력·가져오기 기본값)
-            </label>
+            </CheckField>
             <p className="text-[13px] text-mut">합류 전 내역은 공유되지 않아요. 지난 내역은 내역 화면에서 골라 반영할 수 있어요.</p>
           </div>
 
@@ -136,10 +137,10 @@ function CategoryMapping({ groupName }: { groupName: string }) {
       <p className="mb-3 text-[13px] text-mut">
         이름이 같은 분류는 자동으로 연결돼요. 연결 안 된 분류로 공유한 내역은 그룹에서 &ldquo;미분류&rdquo;로 보여요. 바꾸면 지난 내역까지 바로 반영돼요.
       </p>
-      <label className="mb-2 flex min-h-11 items-center gap-2 text-sm">
+      <CheckField className="mb-2">
         <Checkbox checked={onlyUnmapped} onCheckedChange={(v) => setOnlyUnmapped(v === true)} aria-label="직접 고를 것만 보기" />
         연결 안 됐거나 직접 고른 것만 보기
-      </label>
+      </CheckField>
       <Table>
         <TableHeader>
           <TableRow>
