@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.TransactionMapper">
+
+    <select id="selectList" resultType="io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.TransactionMapper$TxListRow">
+   SELECT A.id
+        , A.tx_date
+        , A.tx_time
+        , A.kind::text   AS kind
+        , A.nature::text AS nature
+        , A.category_id
+        , B.name         AS category_name
+        , C.id           AS group_id
+        , C.name         AS group_name
+        , A.exclude_reason
+        , A.description
+        , A.amount
+        , A.discount
+        , A.payment_method
+        , A.memo
+        , A.source::text AS source
+     FROM TRANSACTIONS    A
+LEFT JOIN CATEGORY        B
+       ON A.category_id = B.id
+LEFT JOIN CATEGORY_GROUP  C
+       ON B.group_id = C.id
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.kind <![CDATA[<>]]> 'hidden'
+      AND A.tx_date <![CDATA[>=]]> #{from}
+      AND A.tx_date <![CDATA[<]]> #{to}
+    ORDER
+       BY A.tx_date DESC
+        , A.tx_time DESC
+        , A.created_at DESC
+    </select>
+
+    <!-- 이체·숨김은 어떤 합계에도 넣지 않는다. 환불은 음수 지출이라 그대로 더한다 -->
+    <select id="selectSummary" resultType="io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.TransactionMapper$MonthSummaryRow">
+   SELECT COALESCE(SUM(A.amount) FILTER (WHERE A.kind = 'income'), 0)                          AS income
+        , COALESCE(SUM(A.amount) FILTER (WHERE A.kind = 'expense' AND A.nature = 'saving'), 0)   AS saving
+        , COALESCE(SUM(A.amount) FILTER (WHERE A.kind = 'expense' AND A.nature = 'fixed'), 0)    AS fixed
+        , COALESCE(SUM(A.amount) FILTER (WHERE A.kind = 'expense' AND A.nature = 'variable'), 0) AS variable
+     FROM TRANSACTIONS  A
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.tx_date <![CDATA[>=]]> #{from}
+      AND A.tx_date <![CDATA[<]]> #{to}
+    </select>
+
+    <select id="selectMonths" resultType="string">
+   SELECT DISTINCT to_char(A.tx_date, 'YYYY-MM') AS ym
+     FROM TRANSACTIONS  A
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.kind <![CDATA[<>]]> 'hidden'
+    ORDER
+       BY ym DESC
+    </select>
+
+</mapper>

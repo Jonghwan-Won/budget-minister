@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.RuleMapper">
+
+    <!-- 적용 순서대로: 사용자 규칙 → 기본 규칙 -->
+    <select id="selectRules" resultType="io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.RuleMapper$RuleView">
+   SELECT A.id
+        , A.keyword
+        , A.match_type::text                  AS match_type
+        , A.category_id
+        , C.name                              AS group_name
+        , B.name                              AS category_name
+        , COALESCE(A.nature, B.nature)::text  AS nature
+        , A.is_default
+     FROM CLASSIFICATION_RULE  A
+     JOIN CATEGORY             B
+       ON A.category_id = B.id
+     JOIN CATEGORY_GROUP       C
+       ON B.group_id = C.id
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+    ORDER
+       BY A.is_default ASC
+        , A.priority ASC
+        , A.created_at DESC
+    </select>
+
+    <select id="selectCategoryGroupType" resultType="string">
+   SELECT B.type::text AS type
+     FROM CATEGORY        A
+     JOIN CATEGORY_GROUP  B
+       ON A.group_id = B.id
+    WHERE 1=1
+      AND B.ledger_id = #{ledgerId}
+      AND A.id = #{categoryId}
+    </select>
+
+    <delete id="deleteUserRuleByKeyword">
+   DELETE
+     FROM CLASSIFICATION_RULE  A
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.is_default = FALSE
+      AND A.keyword = #{keyword}
+    </delete>
+
+    <select id="selectMinUserPriority" resultType="java.lang.Integer">
+   SELECT MIN(A.priority)
+     FROM CLASSIFICATION_RULE  A
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.is_default = FALSE
+    </select>
+
+    <insert id="insertUserRule">
+   INSERT
+     INTO CLASSIFICATION_RULE
+        ( id
+        , ledger_id
+        , keyword
+        , match_type
+        , category_id
+        , nature
+        , is_default
+        , priority
+        , created_by
+        )
+   VALUES
+        ( #{id}
+        , #{ledgerId}
+        , #{keyword}
+        , CAST(#{matchType} AS match_type)
+        , #{categoryId}
+        , CAST(#{nature} AS nature)
+        , FALSE
+        , #{priority}
+        , #{userId}
+        )
+    </insert>
+
+    <delete id="deleteRule">
+   DELETE
+     FROM CLASSIFICATION_RULE  A
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.id = #{id}
+    </delete>
+
+</mapper>

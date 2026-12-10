@@ -1,6 +1,10 @@
 // 화면 공용 조각 — 스위스 시간표 스타일 (04_화면설계서.md 7절)
 import type { Nature } from "@/api/types";
+import { Badge, type badgeVariants } from "@/components/ui/badge";
 import { NATURE_LABEL } from "@/lib/labels";
+import type { VariantProps } from "class-variance-authority";
+
+type BadgeProps = VariantProps<typeof badgeVariants>;
 import { cn } from "@/lib/utils";
 
 export function KpiRow({ items, cols = 5 }: { items: { label: string; value: string; tone?: "red" | "ink" }[]; cols?: number }) {
@@ -28,30 +32,24 @@ export function SectionTitle({ children, note }: { children: React.ReactNode; no
   );
 }
 
+const NATURE_BADGE = {
+  saving: "solid",
+  fixed: "fixed",
+  variable: "signal",
+  income: "muted",
+} as const satisfies Record<Nature, BadgeProps["variant"]>;
+
+/** 구분 칩: 저축성(검정) · 고정(분홍) · 변동(빨강) · 수입(회색) */
 export function NatureChip({ nature }: { nature: Nature }) {
-  const style: Record<Nature, string> = {
-    saving: "bg-ink text-background border-ink",
-    fixed: "border-fixed bg-fixed/35",
-    variable: "border-signal text-signal",
-    income: "border-grey text-mut",
-  };
-  return (
-    <span className={cn("inline-block border-2 px-[7px] py-px text-xs font-bold whitespace-nowrap", style[nature])}>
-      {NATURE_LABEL[nature]}
-    </span>
-  );
+  return <Badge variant={NATURE_BADGE[nature]}>{NATURE_LABEL[nature]}</Badge>;
 }
 
+/** 사람 배지: 그룹 화면에서 누구 내역인지. 내 것(primary)은 검정 채움 */
 export function MemberBadge({ name, primary }: { name: string; primary?: boolean }) {
   return (
-    <span
-      className={cn(
-        "inline-block border-2 border-line px-1.5 py-0.5 text-center text-xs font-bold",
-        primary && "bg-ink text-background",
-      )}
-    >
+    <Badge variant={primary ? "solid" : "outline"} className="px-1.5 py-0.5">
       {name}
-    </span>
+    </Badge>
   );
 }
 

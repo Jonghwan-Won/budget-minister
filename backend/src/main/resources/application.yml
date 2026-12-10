@@ -32,6 +32,7 @@ management:
 
 mybatis:
   mapper-locations: classpath:mapper/**/*.xml
+  type-handlers-package: io.github.jonghwanwon.budgetminister.infra.persistence.mybatis
   configuration:
     map-underscore-to-camel-case: true
     arg-name-based-constructor-auto-mapping: true

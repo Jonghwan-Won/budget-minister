@@ -37,7 +37,7 @@ Windows에서는 `./gradlew` 대신 `gradlew.bat`.
 
 ```bash
 # 백엔드 (backend/)
-./gradlew bootRun                 # 개발 실행 (SPRING_PROFILES_ACTIVE=dev → NAS 개발 DB)
+./gradlew bootRun                 # 개발 실행 (SPRING_PROFILES_ACTIVE=dev → NAS 개발 DB, 127.0.0.1 전용, 로그인 없이 로컬 사용자 "나")
 ./gradlew test                    # 단위 테스트 (DB 불필요, 로컬에서 실행)
 ./gradlew integrationTest         # 통합 테스트 (Testcontainers — Docker 필요, CI에서 실행)
 ./gradlew build                   # 전체 빌드 (integrationTest 제외하려면 -x integrationTest)
@@ -130,10 +130,12 @@ LEFT JOIN CATEGORY      B
 - 금액·비율 계산을 화면에서 다시 하지 않는다. 서버 값을 표시만 한다(표시 함수 `won`/`man`/`m1`은 `src/lib/money.ts`).
 - 엑셀 파싱(`src/features/import/parse.ts`)은 브라우저에서만. 원본 파일을 서버로 보내지 않고, "가계부" 시트만 읽으며 "뱅샐현황" 시트는 열지 않는다.
 - 디자인: 흰 바탕·검정·시그널 레드, 숫자는 Archivo(`.num`)·본문은 Noto Sans KR, 컨트롤 최소 높이 44px, 모서리 0, 폭 360px에서 가로 스크롤 없음. 토큰은 `04_화면설계서.md` 7절 → `src/app/globals.css`.
-- 스타일은 **Tailwind CSS 4 + shadcn/ui**. 색은 토큰 유틸(`text-signal`, `bg-soft`, `border-line`, `text-mut`, `bg-fixed`)만 쓰고 임의 색(hex)을 컴포넌트에 직접 쓰지 않는다. MUI 등 다른 UI 라이브러리는 추가하지 않는다.
-- shadcn 부품 추가: `yarn dlx shadcn@4.24.1 add <이름>` → `src/components/ui`. **추가 후 `cn` import가 `@/lib/utils`인지 확인**(CLI가 엉뚱한 npm 패키지 `cn`을 넣은 적이 있음)하고, 높이·테두리를 기존 부품(button/select/input)과 맞춘다.
+- 스타일은 **Tailwind CSS 4 + shadcn/ui**. 색은 토큰 유틸(`text-signal`, `bg-soft`, `border-line`, `text-mut`, `bg-fixed`)만 쓰고 임의 색(hex)을 컴포넌트에 직접 쓰지 않는다. MUI 등 다른 UI 라이브러리·CSS Modules는 쓰지 않는다.
+- **공통 UI 기준은 `frontend/UI_GUIDE.md`**(부품 목록·variant·모양 규칙), 견본은 개발 서버 `/guide`. 화면을 만들기 전에 읽고, 있는 부품(`Button`, `Field`, `CheckField`, `Segmented`, `ConfirmDialog`, `EmptyState`, `Notice` …)을 먼저 쓴다. 공통 부품을 바꾸면 `/guide`와 문서도 같이 고친다.
+- shadcn 부품 추가: `yarn dlx shadcn@4.24.1 add <이름>` → `src/components/ui`. **추가 후 `cn` import가 `@/lib/utils`인지 확인**(CLI가 엉뚱한 npm 패키지 `cn`을 넣은 적이 있음)하고, UI_GUIDE.md 3절대로 `rounded-*`·`shadow-*`·애니메이션을 빼고 높이 44px·테두리 2px로 맞춘다.
 - 공용 조각은 `src/components/kit.tsx`(KPI, 구분 칩, 사람 배지, 막대 목록), 화면별 코드는 `src/features/<화면>/`.
-- `src/mocks/`는 백엔드 연결 전 가짜 API(2026-11-01~12-09 더미 데이터, 응답 형태는 06장). 집계는 mocks 안에서만 하고 화면 컴포넌트는 표시만 한다. API가 생기면 mocks 호출을 `src/api/` 클라이언트로 바꾸고 mocks는 지운다.
+- **실제 화면과 데모를 나눈다**(결정 2026-12-10): 실제 가계부는 `src/app/(app)/*` + `src/features/<화면>/`(백엔드 API만 사용), 더미 데이터 데모는 `/demo`(`src/app/demo/*` + `src/demo/<화면>/` + `src/mocks/`). 실제 화면 탭에는 백엔드가 준비된 화면만 둔다. 실제 화면에서 `src/mocks`를 import하지 않는다.
+- `src/mocks/`는 데모용 가짜 API(2026-11-01~12-09 더미 데이터, 응답 형태는 06장). 집계는 mocks 안에서만 하고 화면 컴포넌트는 표시만 한다. 화면이 실제로 옮겨 가면 데모 쪽도 정리한다.
 - 서비스 워커는 정적 파일만 캐시하고 `/api/**` 응답은 캐시하지 않는다.
 
 ## 도메인 핵심 (자세한 건 02장)
@@ -148,8 +150,9 @@ LEFT JOIN CATEGORY      B
 - 모든 조회·변경은 **현재 사용자의 가계부 범위로** 제한한다. 개인 가계부는 `ledger_id = #{ledgerId}`, 그룹 화면은 `shared_group_id = #{groupId}`(+ 지금 그 그룹 구성원인지 확인). 내역·정기 항목·부채·예적금은 **주인만** 고친다.
 - 로그에 내역 내용·금액·이메일 원문을 남기지 않는다(건수·소요 시간·id만).
 - 비밀값·`.env`·실제 이메일·주소·Tailscale 키·NAS 경로·운영 백업·실제 엑셀을 커밋하지 않는다. 예시는 `.env.example`에 자리표시자로.
-- 테스트 코드는 NAS 개발 DB·운영 DB에 연결하지 않는다. DB가 필요한 테스트는 `integrationTest`(Testcontainers)에 두고 CI에서 돌린다. 개발 PC에는 Docker가 없다. 개발 DB는 사람이 하는 수동 테스트용이다.
-- 운영 데이터를 개발·테스트로 복사하지 않는다. 개발 데이터는 샘플 생성기로만 만든다.
+- 테스트 코드는 NAS 개발 DB·운영 DB에 연결하지 않는다. DB가 필요한 테스트는 `integrationTest`(Testcontainers)에 두고 CI에서 돌린다. 개발 PC에는 Docker가 없다. 개발 DB는 사람이 쓰는 용도다.
+- **운영 DB 배포 전까지는 NAS 개발 DB에 사용자의 실제 뱅크샐러드 데이터를 넣어 쓴다**(결정 2026-12-10). 그래서 개발 DB 데이터도 실데이터로 다룬다: 로그·커밋·테스트 픽스처·스크린샷에 내용·금액을 남기지 않고, 개발 DB를 초기화(`flyway clean`)하거나 지우는 작업은 먼저 사용자에게 묻는다. 운영 배포 때 운영 DB로 옮기는 방법은 사용자와 정한다.
+- 로그인(WBS 0.5·2.1) 전까지 백엔드 dev 프로필은 로그인 없이 로컬 사용자 한 명으로 동작하고 127.0.0.1에만 열린다(`LocalDevUser`, `DevSecurityConfig`). 이 PC 밖(Tailscale·NAS)에 백엔드를 띄우려면 로그인부터 붙인다.
 - 인증 없이 열리는 경로를 늘리거나 보안 설정(CSRF, 허용 목록, 레이트 리밋, 보안 헤더)을 약하게 바꿔야 하면 먼저 사용자에게 묻는다.
 - `e2e` 프로필 전용 테스트 로그인은 운영 프로필에서 빈(bean)이 등록되지 않아야 한다.
 

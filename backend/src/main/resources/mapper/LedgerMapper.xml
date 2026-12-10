@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.LedgerMapper">
+
+    <select id="findUserByGoogleSub" resultType="io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.LedgerMapper$UserRow">
+   SELECT A.id
+        , A.name
+        , A.email
+     FROM APP_USER  A
+    WHERE 1=1
+      AND A.google_sub = #{googleSub}
+    </select>
+
+    <select id="findUser" resultType="io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.LedgerMapper$UserRow">
+   SELECT A.id
+        , A.name
+        , A.email
+     FROM APP_USER  A
+    WHERE 1=1
+      AND A.id = #{userId}
+    </select>
+
+    <insert id="insertUser">
+   INSERT
+     INTO APP_USER
+        ( id
+        , google_sub
+        , email
+        , name
+        )
+   VALUES
+        ( #{id}
+        , #{googleSub}
+        , #{email}
+        , #{name}
+        )
+    </insert>
+
+    <select id="findPersonalLedger" resultType="io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.LedgerMapper$LedgerRow">
+   SELECT A.id
+        , A.name
+        , A.monthly_saving_goal
+     FROM LEDGER  A
+    WHERE 1=1
+      AND A.owner_user_id = #{userId}
+      AND A.type = 'personal'
+    </select>
+
+    <insert id="insertPersonalLedger">
+   INSERT
+     INTO LEDGER
+        ( id
+        , type
+        , owner_user_id
+        , name
+        , created_by
+        )
+   VALUES
+        ( #{id}
+        , 'personal'
+        , #{userId}
+        , #{name}
+        , #{userId}
+        )
+    </insert>
+
+    <insert id="insertCategoryGroups">
+   INSERT
+     INTO CATEGORY_GROUP
+        ( id
+        , ledger_id
+        , name
+        , type
+        , is_protected
+        , sort_order
+        )
+   VALUES
+    <foreach collection="groups" item="g" separator=",">
+        ( #{g.id}
+        , #{ledgerId}
+        , #{g.name}
+        , CAST(#{g.type} AS group_type)
+        , #{g.isProtected}
+        , #{g.sortOrder}
+        )
+    </foreach>
+    </insert>
+
+    <insert id="insertCategories">
+   INSERT
+     INTO CATEGORY
+        ( id
+        , group_id
+        , name
+        , nature
+        , sort_order
+        )
+   VALUES
+    <foreach collection="categories" item="c" separator=",">
+        ( #{c.id}
+        , #{c.groupId}
+        , #{c.name}
+        , CAST(#{c.nature} AS nature)
+        , #{c.sortOrder}
+        )
+    </foreach>
+    </insert>
+
+    <insert id="insertRules">
+   INSERT
+     INTO CLASSIFICATION_RULE
+        ( id
+        , ledger_id
+        , keyword
+        , match_type
+        , category_id
+        , is_default
+        , priority
+        , created_by
+        )
+   VALUES
+    <foreach collection="rules" item="r" separator=",">
+        ( #{r.id}
+        , #{ledgerId}
+        , #{r.keyword}
+        , CAST(#{r.matchType} AS match_type)
+        , #{r.categoryId}
+        , TRUE
+        , #{r.priority}
+        , #{userId}
+        )
+    </foreach>
+    </insert>
+
+</mapper>
