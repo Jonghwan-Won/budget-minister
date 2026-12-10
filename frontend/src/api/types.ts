@@ -194,3 +194,86 @@ export interface Rule {
   nature: Nature;
   isDefault: boolean;
 }
+
+// ---------------------------------------------------------------------------
+// 실제 백엔드 응답 (지금 구현된 것만). 위 타입 일부는 아직 /demo 목업 전용이다.
+
+/** GET /transactions 항목 — 개인 가계부 */
+export interface LedgerItem {
+  id: string;
+  mine: boolean;
+  date: string;
+  time: string;
+  kind: TxKind;
+  nature: Nature | null;
+  category: { id: string; name: string; groupId: string; groupName: string } | null;
+  excludeReason: string | null;
+  description: string;
+  amount: number;
+  discount: number;
+  paymentMethod: string;
+  memo: string;
+  source: "manual" | "import" | "seed";
+}
+
+export interface MonthList {
+  summary: { income: number; consumption: number; saving: number; fixed: number; variable: number };
+  items: LedgerItem[];
+}
+
+/** POST /imports/preview 행 (06장 2.8) */
+export interface ImportJudgedRow {
+  index: number;
+  status: ImportStatus;
+  selected: boolean;
+  selectable: boolean;
+  raw: { type: string; cat: string; raw: number };
+  date: string;
+  time: string;
+  description: string;
+  paymentMethod: string;
+  result: {
+    kind: TxKind;
+    categoryId: string | null;
+    groupName: string | null;
+    categoryName: string | null;
+    nature: Nature | null;
+    amount: number;
+    reason: string;
+    excludeReason: string | null;
+    pairTransactionId: string | null;
+  };
+  existing: { id: string; description: string; bkCategory: string } | null;
+}
+
+export interface ImportPreview {
+  basis: string;
+  counts: Record<ImportStatus, number> & { needsReview: number };
+  rows: ImportJudgedRow[];
+}
+
+export interface ImportDecision {
+  index: number;
+  selected: boolean;
+  override?: { categoryId: string; nature?: Nature } | { asTransfer: true };
+}
+
+export interface ImportApplyResult {
+  batchId: string;
+  added: number;
+  hidden: number;
+  updated: number;
+  skipped: number;
+}
+
+export interface ImportBatchRecord extends ImportBatch {
+  status: "applied" | "undone";
+}
+
+/** GET /categories — 내 분류 체계(화면 순서) */
+export interface CategoryGroupTree {
+  id: string;
+  name: string;
+  type: GroupType;
+  categories: { id: string; name: string; nature: Nature }[];
+}
