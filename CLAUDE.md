@@ -23,11 +23,11 @@
 
 ## 저장소 구조
 ```
-backend/    Spring Boot 4.2 · Java 25 · Gradle(빌드 스크립트는 Kotlin DSL)
+backend/    Spring Boot 4.2 · Java 25 · Gradle(Groovy DSL, `build.gradle`)
 frontend/   Next.js 16 · TypeScript · Node 26 · Yarn 4
 deploy/     docker-compose(운영 / 개발 DB), Tailscale serve 설정, 백업 스크립트 — 값은 전부 자리표시자
 ```
-정확한 버전의 기준은 `backend/build.gradle.kts`, `backend/gradle/wrapper/gradle-wrapper.properties`, `frontend/package.json`(`packageManager`, `engines`), `frontend/.nvmrc`다. 이 파일의 숫자와 다르면 빌드 파일이 맞다.
+정확한 버전의 기준은 `backend/build.gradle`, `backend/gradle/wrapper/gradle-wrapper.properties`, `frontend/package.json`(`packageManager`, `engines`), `frontend/.nvmrc`다. 이 파일의 숫자와 다르면 빌드 파일이 맞다.
 - 백엔드 패키지: `io.github.jonghwanwon.budgetminister`. Spring Boot 4는 스타터 이름이 바뀌었다(`spring-boot-starter-webmvc`, `-flyway`, `-security-oauth2-client`, 테스트는 `-webmvc-test` 등 모듈별). Jackson 3(`tools.jackson.*`), Testcontainers 2(`org.testcontainers.postgresql.PostgreSQLContainer`).
 - MyBatis starter 4.1.0은 Boot 4.1 기준 빌드라 Boot 4.2에서 동작은 `integrationTest`(CI)로 확인한다.
 - 프론트: Next.js 16은 학습 데이터와 다를 수 있다. 코드를 쓰기 전에 `frontend/node_modules/next/dist/docs/`의 해당 문서를 확인한다(`frontend/AGENTS.md`).
@@ -41,7 +41,7 @@ Windows에서는 `./gradlew` 대신 `gradlew.bat`.
 ./gradlew test                    # 단위 테스트 (DB 불필요, 로컬에서 실행)
 ./gradlew integrationTest         # 통합 테스트 (Testcontainers — Docker 필요, CI에서 실행)
 ./gradlew build                   # 전체 빌드 (integrationTest 제외하려면 -x integrationTest)
-# 정적 분석 도구는 아직 없음 — Java 기준 도구 도입은 사용자와 정한 뒤 추가(build.gradle.kts의 TODO)
+# 정적 분석 도구는 아직 없음 — Java 기준 도구 도입은 사용자와 정한 뒤 추가(build.gradle의 TODO)
 
 # 프론트 (frontend/)
 yarn install --immutable
