@@ -33,7 +33,7 @@ export function MemberSelect({ members, value, onChange }: { members: Member[]; 
         <SelectItem value={ALL}>함께 보기</SelectItem>
         {members.map((m) => (
           <SelectItem key={m.id} value={m.id}>
-            {m.displayName}만
+            {m.leftAt ? `(나감) ${m.displayName}만` : `${m.displayName}만`}
           </SelectItem>
         ))}
       </SelectContent>

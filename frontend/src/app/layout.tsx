@@ -17,7 +17,7 @@ const notoSansKr = Noto_Sans_KR({
 
 export const metadata: Metadata = {
   title: "가계부장관",
-  description: "부부가 함께 쓰는 가계부",
+  description: "내 가계부를 쓰고, 함께 볼 사람과는 그룹으로 합쳐 보는 가계부",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -4,9 +4,36 @@ export type Nature = "income" | "saving" | "fixed" | "variable";
 export type TxKind = "income" | "expense" | "transfer" | "hidden";
 export type GroupType = "income" | "saving" | "consumption";
 
+/** 가계부 범위: 내 개인 가계부 / 지금 활성 그룹 (06장 "가계부 범위") */
+export type LedgerScope = "me" | "group";
+
+/** 그룹 구성원 (ledger_member) */
 export interface Member {
   id: string;
-  displayName: string;
+  userId: string;
+  displayName: string; // 호칭
+  color: string;
+  role: "owner" | "member";
+  included: boolean; // 그룹 합산 포함(그룹장 설정)
+  shareByDefault: boolean;
+  leftAt: string | null;
+  isMe: boolean;
+}
+
+export interface Me {
+  user: { id: string; name: string; email: string };
+  ledger: { id: string; name: string; monthlySavingGoal: number };
+  group: { id: string; name: string; monthlySavingGoal: number; myRole: "owner" | "member"; members: Member[] } | null;
+  invitations: { id: string; groupName: string; invitedBy: string }[];
+}
+
+/** 분류 연결: 내 소분류 → 그룹 소분류 (category_map) */
+export interface CategoryMapRow {
+  personalCategoryId: string;
+  personalGroupName: string;
+  personalCategoryName: string;
+  groupCategoryId: string | null; // null = 미분류
+  autoMatched: boolean; // 이름이 같아 자동 연결됨
 }
 
 export interface Category {
@@ -29,7 +56,10 @@ export interface CategoryGroup {
 
 export interface Transaction {
   id: string;
-  memberId: string;
+  memberId: string | null; // 그룹 화면에서만 채움
+  mine: boolean; // 내 내역인지(아니면 읽기 전용)
+  sharedToGroup: boolean; // 그룹에 반영
+  personalCategory: { id: string; name: string; groupName: string } | null; // 내 내역일 때 내 분류
   date: string; // YYYY-MM-DD
   time: string; // HH:mm:ss
   kind: TxKind;
@@ -59,7 +89,8 @@ export type RecurringStatus = "paid" | "amount_diff" | "pending" | "missed" | "s
 export interface RecurringRow {
   itemId: string;
   name: string;
-  memberId: string;
+  memberId: string | null; // 그룹 화면에서만
+  mine: boolean;
   nature: "fixed" | "saving";
   dayOfMonth: number;
   installment: { current: number; total: number; last: boolean } | null;
@@ -99,7 +130,7 @@ export interface YearlyReport {
   table: { label: string; level: "head" | "group"; values: Record<number, number>; total: number; avg: number }[];
   topSubcategories: { label: string; amount: number }[];
   byPaymentMethod: { label: string; amount: number }[];
-  byMember: { memberId: string; amount: number }[];
+  byMember: { memberId: string; amount: number }[]; // 그룹 화면에서만(개인이면 빈 배열)
   projection: { monthsLeft: number; yearEnd: number; plus1y: number; plus3y: number; plus5y: number; goal1y: number };
 }
 
@@ -113,7 +144,9 @@ export interface SavedView {
 export interface RecurringItem {
   id: string;
   name: string;
-  memberId: string;
+  memberId: string | null; // 그룹 화면에서만
+  mine: boolean;
+  shared: boolean; // 그룹에 보이기
   groupName: string;
   categoryName: string;
   nature: "fixed" | "saving";
@@ -144,7 +177,6 @@ export interface ImportPreviewRow {
 
 export interface ImportBatch {
   id: string;
-  memberId: string;
   fileName: string;
   importedAt: string;
   added: number;

@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { RECURRING_LABEL, WEEKDAYS } from "@/lib/labels";
 import { m1, man, won } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { UnmappedNotice, useLedgerScope } from "@/components/ledger-scope";
 import { getMembers, getMonthlyReport, getPeriods } from "@/mocks/api";
 
 const STATUS_STYLE: Record<RecurringStatus, string> = {
@@ -21,11 +22,13 @@ const STATUS_STYLE: Record<RecurringStatus, string> = {
 
 // SCR-20 월간 (04_화면설계서.md 3절)
 export function MonthView() {
-  const months = getPeriods();
+  const { scope } = useLedgerScope();
+  const months = getPeriods(scope);
   const members = getMembers();
-  const [month, setMonth] = useState(months[0]);
+  const [picked, setMonth] = useState(months[0]);
+  const month = months.includes(picked) ? picked : months[0];
   const [who, setWho] = useState(ALL);
-  const report = useMemo(() => getMonthlyReport(month, who === ALL ? null : who), [month, who]);
+  const report = useMemo(() => getMonthlyReport(scope, month, who === ALL ? null : who), [scope, month, who]);
   const memberName = (id: string) => members.find((m) => m.id === id)?.displayName ?? "";
   const { kpi } = report;
   const firstWeekday = new Date(`${month}-01T00:00:00`).getDay();
@@ -34,9 +37,10 @@ export function MonthView() {
     <div className="band">
       <div className="mb-[18px] flex flex-wrap items-center gap-2.5">
         <MonthSelect months={months} value={month} onChange={setMonth} />
-        <MemberSelect members={members} value={who} onChange={setWho} />
+        {scope === "group" && <MemberSelect members={members} value={who} onChange={setWho} />}
       </div>
 
+      <UnmappedNotice />
       <KpiRow
         items={[
           { label: "수입", value: won(kpi.income) },
@@ -132,7 +136,7 @@ export function MonthView() {
 
       <div className="mb-8 grid gap-8 md:grid-cols-2">
         <section>
-          <SectionTitle>고정지출 출금 확인</SectionTitle>
+          <SectionTitle note={scope === "group" ? "구성원이 그룹에 보이게 한 항목" : undefined}>고정지출 출금 확인</SectionTitle>
           <div className="mb-2 flex flex-wrap gap-x-4 text-sm">
             <span>
               예상 <b className="num">{won(report.recurring.summary.expected)}</b>
@@ -152,7 +156,7 @@ export function MonthView() {
               >
                 <span className="num text-mut">{r.dayOfMonth}일</span>
                 <span className="flex flex-wrap items-center gap-1.5">
-                  <MemberBadge name={memberName(r.memberId)} primary={r.memberId === "m-jh"} />
+                  {r.memberId && <MemberBadge name={memberName(r.memberId)} primary={r.mine} />}
                   {r.name}
                   <NatureChip nature={r.nature} />
                   {r.installment && (
@@ -178,7 +182,7 @@ export function MonthView() {
           {report.recurring.unregistered.length > 0 && (
             <details className="mt-3 border-2 border-line px-3">
               <summary className="flex min-h-11 cursor-pointer items-center text-sm font-bold">
-                정기 항목에 없는 고정·저축성 {report.recurring.unregistered.length}건
+                정기 항목에 없는 내 고정·저축성 {report.recurring.unregistered.length}건
               </summary>
               <ul className="pb-2">
                 {report.recurring.unregistered.map((u) => (
