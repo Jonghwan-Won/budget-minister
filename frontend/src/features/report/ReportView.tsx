@@ -6,17 +6,20 @@ import { BarList, KpiRow, SectionTitle } from "@/components/kit";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { m1, man } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { UnmappedNotice, useLedgerScope } from "@/components/ledger-scope";
 import { getMembers, getYearlyReport } from "@/mocks/api";
 
 // SCR-10 연간 (04_화면설계서.md 2절)
 export function ReportView() {
-  const report = useMemo(() => getYearlyReport(2026), []);
+  const { scope } = useLedgerScope();
+  const report = useMemo(() => getYearlyReport(scope, 2026), [scope]);
   const members = getMembers();
   const t = report.totals;
   const cols = report.months.filter((m) => m.hasData).map((m) => m.month);
 
   return (
     <div className="band">
+      <UnmappedNotice />
       <div className="mb-[18px] flex flex-wrap items-center gap-2.5 text-[13px] text-mut">
         <span className="border-2 border-line px-3 py-2.5 text-base font-bold text-ink">2026년</span>
         <span>
@@ -117,17 +120,19 @@ export function ReportView() {
           <SectionTitle>결제수단별 지출</SectionTitle>
           <BarList rows={report.byPaymentMethod} color="var(--ink)" format={man} />
         </section>
-        <section>
-          <SectionTitle>누가 썼나 (소비성)</SectionTitle>
-          <BarList
-            rows={report.byMember.map((m) => ({ label: members.find((x) => x.id === m.memberId)?.displayName ?? "", amount: m.amount }))}
-            color="var(--ink)"
-            format={man}
-          />
-        </section>
+        {scope === "group" && (
+          <section>
+            <SectionTitle note="(그룹에 반영한 내역)">누가 썼나 (소비성)</SectionTitle>
+            <BarList
+              rows={report.byMember.map((m) => ({ label: members.find((x) => x.id === m.memberId)?.displayName ?? "", amount: m.amount }))}
+              color="var(--ink)"
+              format={man}
+            />
+          </section>
+        )}
       </div>
       <p className="text-[13px] text-mut">
-        모은 돈 = 저축성지출 + 잔액(수입 − 모든 지출). 이체(카드대금, 계좌 간 이동, 부부 간 이체)는 어디에도 넣지 않아요. 예상 금액에 이자는 넣지
+        모은 돈 = 저축성지출 + 잔액(수입 − 모든 지출). 이체(카드대금, 계좌 간 이동, 구성원 간 이체)는 어디에도 넣지 않아요. 예상 금액에 이자는 넣지
         않았습니다.
       </p>
     </div>

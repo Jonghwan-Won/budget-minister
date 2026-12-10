@@ -1,6 +1,6 @@
 # CLAUDE.md — 가계부장관
 
-부부가 함께 쓰는 공동 가계부 웹앱. 뱅크샐러드 엑셀을 가져와 우리 집 분류로 자동 분류·검증하고, 월간 시트와 연간 결산을 보여 준다.
+각자 개인 가계부를 쓰고, 함께 볼 사람(커플·가족 N명)과는 그룹 가계부로 공유한 내역을 합쳐 보는 가계부 웹앱. 뱅크샐러드 엑셀을 가져와 내 분류로 자동 분류·검증하고, 월간 시트와 연간 결산을 보여 준다.
 이 파일은 공개 저장소에 올라갈 수 있다. **개인 환경 정보(주소·이메일·NAS 경로·키)는 여기에 쓰지 않는다.**
 
 ## 설계 문서
@@ -106,7 +106,7 @@ QueryDSL은 쓰지 않는다. 새 라이브러리가 필요하다고 판단되�
 LEFT JOIN CATEGORY      B
        ON A.category_id = B.id
     WHERE 1=1
-      AND A.household_id = #{householdId}
+      AND A.ledger_id = #{ledgerId}
       AND A.kind <> 'hidden'
     ORDER
        BY A.tx_date DESC
@@ -141,10 +141,11 @@ LEFT JOIN CATEGORY      B
 - 지출 구분은 `저축성`·`고정`·`변동`, 수입은 `수입`. 이체·숨김은 어떤 합계에도 넣지 않는다.
 - 모은 돈 = 수입 − 고정 − 변동 (= 저축성 + 잔액).
 - 날짜·시간은 Asia/Seoul 기준, `LocalDate`/`LocalTime`/`YearMonth`로 다룬다(`Clock` 주입해서 "오늘"을 테스트 가능하게).
-- 구성원은 데이터상 N명, 화면은 2명 기준. 2명을 하드코딩하지 않는다.
+- 가계부는 `ledger(type = personal | group)`: 사용자당 개인 가계부 1개 + 활성 그룹 최대 1개. 내역은 개인 가계부에만 저장하고 그룹에는 `shared_group_id`로 공유한다(복사 없음, 02장 9절).
+- 그룹 구성원은 N명. 인원·호칭(남편/아내 등)을 하드코딩하지 않고 구성원 목록과 호칭(`display_name`)으로 만든다.
 
 ## 보안·개인정보 (반드시 지킬 것)
-- 모든 조회·변경은 **현재 사용자의 `household_id` 범위로** 제한한다. MyBatis SQL에도 `household_id = #{householdId}` 조건을 넣는다.
+- 모든 조회·변경은 **현재 사용자의 가계부 범위로** 제한한다. 개인 가계부는 `ledger_id = #{ledgerId}`, 그룹 화면은 `shared_group_id = #{groupId}`(+ 지금 그 그룹 구성원인지 확인). 내역·정기 항목·부채·예적금은 **주인만** 고친다.
 - 로그에 내역 내용·금액·이메일 원문을 남기지 않는다(건수·소요 시간·id만).
 - 비밀값·`.env`·실제 이메일·주소·Tailscale 키·NAS 경로·운영 백업·실제 엑셀을 커밋하지 않는다. 예시는 `.env.example`에 자리표시자로.
 - 테스트 코드는 NAS 개발 DB·운영 DB에 연결하지 않는다. DB가 필요한 테스트는 `integrationTest`(Testcontainers)에 두고 CI에서 돌린다. 개발 PC에는 Docker가 없다. 개발 DB는 사람이 하는 수동 테스트용이다.
@@ -154,7 +155,7 @@ LEFT JOIN CATEGORY      B
 
 ## 테스트
 - `domain/` 변경에는 단위 테스트(JUnit 5 + AssertJ)를 같이 쓴다. 테스트 이름은 `@DisplayName`에 한국어로. 기대값은 `08_테스트시나리오.md`의 표를 그대로 옮긴다(픽스처는 `src/test/resources/fixtures/`).
-- MyBatis XML 쿼리는 `integrationTest`에서 한 번 이상 실제로 실행한다. 다른 가구 데이터가 섞여 나오지 않는지도 확인한다.
+- MyBatis XML 쿼리는 `integrationTest`에서 한 번 이상 실제로 실행한다. 다른 사용자·다른 그룹 데이터, 공유 안 한 내역이 섞여 나오지 않는지도 확인한다.
 - 로컬에서는 `./gradlew test`(단위)와 `yarn test`만 돌릴 수 있다. 통합·E2E 결과는 push 후 GitHub Actions에서 확인하고, 아직 확인 전이면 "CI 미확인"이라고 보고한다.
 - 테스트를 통과시키려고 기대값이나 단언을 바꾸지 않는다. 기대값이 틀렸다고 판단되면 근거와 함께 사용자에게 묻는다.
 

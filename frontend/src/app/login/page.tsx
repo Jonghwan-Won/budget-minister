@@ -9,7 +9,7 @@ export default function LoginPage() {
     <main className="grid min-h-dvh place-items-center border-t-[10px] border-line p-4">
       <div className="grid w-full max-w-[360px] gap-3">
         <h1 className="m-0 text-[clamp(30px,8vw,44px)] leading-tight font-black tracking-tight">가계부장관</h1>
-        <p className="text-[13px] text-mut">부부가 함께 쓰는 가계부</p>
+        <p className="text-[13px] text-mut">내 가계부를 쓰고, 함께 볼 사람과는 그룹으로 합쳐 보는 가계부</p>
         <Button asChild>
           <a href="/api/oauth2/authorization/google">Google로 계속하기</a>
         </Button>

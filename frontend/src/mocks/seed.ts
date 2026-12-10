@@ -1,14 +1,31 @@
 // 더미 기준 데이터. 백엔드 API가 생기면 이 폴더(src/mocks)는 지운다.
 // 분류 체계·규칙·모아보기는 설계 seed(budget-minister-docs/seed/*.json)와 같다.
+// 구조(02장 9절): 철수·영희가 각자 개인 가계부를 쓰고, 그룹 "우리집"에서 공유한 내역을 합산해 본다.
+// 로그인한 사람은 철수로 고정한다.
 import type { GroupType, Member, Nature, RecurringItem, SavedView } from "@/api/types";
 
 export const TODAY = "2026-12-09";
-export const MONTHLY_GOAL = 2_500_000;
 
-export const MEMBERS: Member[] = [
-  { id: "m-jh", displayName: "남편" },
-  { id: "m-wf", displayName: "아내" },
+export const USERS = {
+  cs: { id: "u-cs", name: "철수", email: "chulsoo@example.com" },
+  yh: { id: "u-yh", name: "영희", email: "younghee@example.com" },
+} as const;
+export type UserId = (typeof USERS)[keyof typeof USERS]["id"];
+export const ME: UserId = USERS.cs.id;
+
+export const PERSONAL_LEDGERS: Record<UserId, { id: string; name: string; monthlySavingGoal: number }> = {
+  "u-cs": { id: "p-cs", name: "철수의 가계부", monthlySavingGoal: 1_500_000 },
+  "u-yh": { id: "p-yh", name: "영희의 가계부", monthlySavingGoal: 1_000_000 },
+};
+
+export const GROUP = { id: "g-home", name: "우리집", monthlySavingGoal: 2_500_000 };
+
+/** 그룹 구성원(ledger_member). isMe는 api에서 채움 */
+export const MEMBERS: Omit<Member, "isMe">[] = [
+  { id: "m-cs", userId: "u-cs", displayName: "철수", color: "ink", role: "owner", included: true, shareByDefault: true, leftAt: null },
+  { id: "m-yh", userId: "u-yh", displayName: "영희", color: "signal", role: "member", included: true, shareByDefault: true, leftAt: null },
 ];
+export const memberOfUser = (userId: string) => MEMBERS.find((m) => m.userId === userId)!;
 
 type SeedGroup = { name: string; type: GroupType; protected?: boolean; categories: [string, Nature][] };
 
@@ -51,9 +68,30 @@ export const BUDGET_OVERRIDES: Record<string, Record<string, number>> = {
   문화생활비: { "2026-11": 400_000 },
 };
 
-export const MEMOS: Record<string, string> = {
-  "2026-11": "축의금이 겹친 달. 배달을 줄이자고 했는데 주말마다 시켰다.",
-  "2026-12": "",
+/** 개인 가계부에만 있는 소분류(기본 분류에 추가). 그룹에는 같은 이름이 없다 */
+export const PERSONAL_EXTRA: Record<UserId, [string, string, Nature][]> = {
+  "u-cs": [["식비", "편의점", "variable"]], // 연결 안 함 → 그룹 화면에서 "미분류" 예시
+  "u-yh": [["식비", "카페", "variable"]], // 그룹 "식비 › 커피숍"에 직접 연결한 예시
+};
+
+/** 분류 연결 중 이름이 달라 직접 고른 것: [사용자, 내 대분류/소분류, 그룹 대분류/소분류]. 나머지는 이름이 같으면 자동 연결 */
+export const MANUAL_MAP: [UserId, string, string][] = [["u-yh", "식비/카페", "식비/커피숍"]];
+
+/** 개인 가계부 예산은 그룹 예산의 절반(1만원 단위)으로 둔다 */
+export const personalBudgets = () =>
+  Object.fromEntries(
+    Object.entries(BUDGET_VERSIONS).map(([g, vs]) => [g, vs.map((v) => ({ ...v, amount: Math.round(v.amount / 2 / 10_000) * 10_000 }))]),
+  ) as typeof BUDGET_VERSIONS;
+
+export const MEMOS: Record<"me" | "group", Record<string, string>> = {
+  group: {
+    "2026-11": "축의금이 겹친 달. 배달을 줄이자고 했는데 주말마다 시켰다.",
+    "2026-12": "",
+  },
+  me: {
+    "2026-11": "노트북 할부 절반 넘음.",
+    "2026-12": "",
+  },
 };
 
 export const SAVED_VIEWS: SavedView[] = [
@@ -68,25 +106,55 @@ export const SAVED_VIEWS: SavedView[] = [
   { id: "inc", name: "수입", nature: "income" },
 ];
 
-export const RECURRING_ITEMS: RecurringItem[] = [
-  { id: "r1", name: "주택담보대출 원리금", memberId: "m-jh", groupName: "주거비", categoryName: "주담대 원리금", nature: "fixed", expectedAmount: 1_850_000, cycle: "monthly", dayOfMonth: 1, keywords: ["주택담보대출"], startMonth: "2025-03", endMonth: null, totalInstallments: null, isActive: true },
-  { id: "r2", name: "아파트 관리비", memberId: "m-jh", groupName: "주거비", categoryName: "관리비", nature: "fixed", expectedAmount: 220_000, cycle: "monthly", dayOfMonth: 5, keywords: ["관리비"], startMonth: "2025-03", endMonth: null, totalInstallments: null, isActive: true },
-  { id: "r3", name: "도시가스", memberId: "m-wf", groupName: "주거비", categoryName: "가스비", nature: "fixed", expectedAmount: 100_000, cycle: "monthly", dayOfMonth: 5, keywords: ["도시가스"], startMonth: "2025-03", endMonth: null, totalInstallments: null, isActive: true },
-  { id: "r4", name: "종합보험", memberId: "m-jh", groupName: "의료비", categoryName: "보험료", nature: "fixed", expectedAmount: 67_000, cycle: "monthly", dayOfMonth: 10, keywords: ["종합보험"], startMonth: "2025-03", endMonth: null, totalInstallments: null, isActive: true },
-  { id: "r5", name: "실손보험", memberId: "m-wf", groupName: "의료비", categoryName: "보험료", nature: "fixed", expectedAmount: 52_000, cycle: "monthly", dayOfMonth: 10, keywords: ["실손보험"], startMonth: "2025-03", endMonth: null, totalInstallments: null, isActive: true },
-  { id: "r6", name: "정수기 렌탈", memberId: "m-wf", groupName: "주거비", categoryName: "렌탈료", nature: "fixed", expectedAmount: 29_900, cycle: "monthly", dayOfMonth: 10, keywords: ["정수기"], startMonth: "2025-03", endMonth: null, totalInstallments: null, isActive: true },
-  { id: "r7", name: "노트북 할부", memberId: "m-jh", groupName: "생활용품비", categoryName: "가구/가전", nature: "fixed", expectedAmount: 150_000, cycle: "monthly", dayOfMonth: 12, keywords: ["노트북 할부"], startMonth: "2026-06", endMonth: "2027-03", totalInstallments: 10, isActive: true },
-  { id: "r8", name: "SKT", memberId: "m-jh", groupName: "통신비", categoryName: "핸드폰", nature: "fixed", expectedAmount: 65_000, cycle: "monthly", dayOfMonth: 15, keywords: ["SKT"], startMonth: "2025-03", endMonth: null, totalInstallments: null, isActive: true },
-  { id: "r9", name: "KT", memberId: "m-wf", groupName: "통신비", categoryName: "핸드폰", nature: "fixed", expectedAmount: 58_000, cycle: "monthly", dayOfMonth: 15, keywords: ["KT"], startMonth: "2025-03", endMonth: null, totalInstallments: null, isActive: true },
-  { id: "r10", name: "인터넷+IPTV", memberId: "m-jh", groupName: "통신비", categoryName: "인터넷", nature: "fixed", expectedAmount: 38_500, cycle: "monthly", dayOfMonth: 15, keywords: ["인터넷"], startMonth: "2025-03", endMonth: null, totalInstallments: null, isActive: true },
-  { id: "r11", name: "넷플릭스", memberId: "m-wf", groupName: "문화생활비", categoryName: "OTT", nature: "fixed", expectedAmount: 17_000, cycle: "monthly", dayOfMonth: 17, keywords: ["넷플릭스"], startMonth: "2025-03", endMonth: null, totalInstallments: null, isActive: true },
-  { id: "r12", name: "적금", memberId: "m-jh", groupName: "저축성지출", categoryName: "예/적금", nature: "saving", expectedAmount: 1_000_000, cycle: "monthly", dayOfMonth: 26, keywords: ["적금"], startMonth: "2025-03", endMonth: null, totalInstallments: null, isActive: true },
-  { id: "r13", name: "주택청약(남편)", memberId: "m-jh", groupName: "저축성지출", categoryName: "주택청약", nature: "saving", expectedAmount: 100_000, cycle: "monthly", dayOfMonth: 26, keywords: ["청약"], startMonth: "2025-03", endMonth: null, totalInstallments: null, isActive: true },
-  { id: "r14", name: "주택청약(아내)", memberId: "m-wf", groupName: "저축성지출", categoryName: "주택청약", nature: "saving", expectedAmount: 100_000, cycle: "monthly", dayOfMonth: 26, keywords: ["청약"], startMonth: "2025-03", endMonth: null, totalInstallments: null, isActive: true },
-  { id: "r15", name: "파킹통장", memberId: "m-wf", groupName: "저축성지출", categoryName: "비상금", nature: "saving", expectedAmount: 300_000, cycle: "monthly", dayOfMonth: 26, keywords: ["파킹통장"], startMonth: "2025-03", endMonth: null, totalInstallments: null, isActive: true },
+type SeedRecurring = Omit<RecurringItem, "memberId" | "mine"> & { ownerId: UserId };
+const rec = (
+  id: string,
+  ownerId: UserId,
+  name: string,
+  groupName: string,
+  categoryName: string,
+  nature: "fixed" | "saving",
+  expectedAmount: number,
+  dayOfMonth: number,
+  keywords: string[],
+  opts: Partial<Pick<RecurringItem, "startMonth" | "endMonth" | "totalInstallments" | "shared">> = {},
+): SeedRecurring => ({
+  id,
+  ownerId,
+  name,
+  groupName,
+  categoryName,
+  nature,
+  expectedAmount,
+  cycle: "monthly",
+  dayOfMonth,
+  keywords,
+  startMonth: opts.startMonth ?? "2025-03",
+  endMonth: opts.endMonth ?? null,
+  totalInstallments: opts.totalInstallments ?? null,
+  isActive: true,
+  shared: opts.shared ?? true,
+});
+
+export const RECURRING_ITEMS: SeedRecurring[] = [
+  rec("r1", "u-cs", "주택담보대출 원리금", "주거비", "주담대 원리금", "fixed", 1_850_000, 1, ["주택담보대출"]),
+  rec("r2", "u-cs", "아파트 관리비", "주거비", "관리비", "fixed", 220_000, 5, ["관리비"]),
+  rec("r3", "u-yh", "도시가스", "주거비", "가스비", "fixed", 100_000, 5, ["도시가스"]),
+  rec("r4", "u-cs", "종합보험", "의료비", "보험료", "fixed", 67_000, 10, ["종합보험"]),
+  rec("r5", "u-yh", "실손보험", "의료비", "보험료", "fixed", 52_000, 10, ["실손보험"]),
+  rec("r6", "u-yh", "정수기 렌탈", "주거비", "렌탈료", "fixed", 29_900, 10, ["정수기"]),
+  rec("r7", "u-cs", "노트북 할부", "생활용품비", "가구/가전", "fixed", 150_000, 12, ["노트북 할부"], { startMonth: "2026-06", endMonth: "2027-03", totalInstallments: 10 }),
+  rec("r8", "u-cs", "SKT", "통신비", "핸드폰", "fixed", 65_000, 15, ["SKT"]),
+  rec("r9", "u-yh", "KT", "통신비", "핸드폰", "fixed", 58_000, 15, ["KT"]),
+  rec("r10", "u-cs", "인터넷+IPTV", "통신비", "인터넷", "fixed", 38_500, 15, ["인터넷"]),
+  rec("r11", "u-yh", "넷플릭스", "문화생활비", "OTT", "fixed", 17_000, 17, ["넷플릭스"], { shared: false }), // 그룹에 안 보이는 항목 예시
+  rec("r12", "u-cs", "적금", "저축성지출", "예/적금", "saving", 1_000_000, 26, ["적금"]),
+  rec("r13", "u-cs", "주택청약", "저축성지출", "주택청약", "saving", 100_000, 26, ["청약"]),
+  rec("r14", "u-yh", "주택청약", "저축성지출", "주택청약", "saving", 100_000, 26, ["청약"]),
+  rec("r15", "u-yh", "파킹통장", "저축성지출", "비상금", "saving", 300_000, 26, ["파킹통장"]),
 ];
 
-export const PAY = {
-  "m-jh": { card: "현대카드", account: "KB 입출금통장" },
-  "m-wf": { card: "국민카드", account: "카카오페이" },
-} as const;
+export const PAY: Record<UserId, { card: string; account: string }> = {
+  "u-cs": { card: "현대카드", account: "KB 입출금통장" },
+  "u-yh": { card: "국민카드", account: "카카오페이" },
+};

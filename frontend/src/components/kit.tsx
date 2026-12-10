@@ -80,3 +80,9 @@ export function Meter({ ratio }: { ratio: number }) {
     </div>
   );
 }
+
+/** 개인 화면에서 "그룹에 반영"된 내역 표시 */
+export function SharedMark({ shared }: { shared: boolean }) {
+  if (!shared) return <span className="text-[11px] text-mut">개인</span>;
+  return <span className="border border-grey px-1 text-[11px] text-mut">그룹</span>;
+}

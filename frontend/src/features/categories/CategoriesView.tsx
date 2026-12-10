@@ -7,18 +7,20 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { won } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { useLedgerScope } from "@/components/ledger-scope";
 import { getCategoryGroups, getMembers, getRecurringItems } from "@/mocks/api";
 
 const TYPE_TITLE = { income: "수입", saving: "저축성 지출", consumption: "소비성 지출 (고정·변동)" } as const;
 
 // SCR-40 분류 / SCR-41 정기 항목 (04_화면설계서.md 5절, 5-1절)
 export function CategoriesView() {
-  const groups = getCategoryGroups();
-  const items = getRecurringItems();
+  const { scope } = useLedgerScope();
+  const groups = getCategoryGroups(scope);
+  const items = getRecurringItems(scope);
   const members = getMembers();
   const [selected, setSelected] = useState("식비");
   const group = groups.find((g) => g.id === selected) ?? groups[0];
-  const memberName = (id: string) => members.find((m) => m.id === id)?.displayName ?? "";
+  const memberName = (id: string | null) => members.find((m) => m.id === id)?.displayName ?? "";
 
   return (
     <div className="band">
@@ -29,7 +31,12 @@ export function CategoriesView() {
         </TabsList>
 
         <TabsContent value="categories">
-          <p className="mb-3 text-[13px] text-mut">이름을 바꾸면 지난 내역·분류 규칙·예산까지 함께 바뀌어요. (더미 화면 — 편집은 아직 동작하지 않아요)</p>
+          <p className="mb-3 text-[13px] text-mut">
+            {scope === "group"
+              ? "그룹 분류예요. 구성원 내역은 각자 분류 연결로 여기에 들어와요. 구성원 누구나 고칠 수 있어요."
+              : "내 가계부 분류예요. 이름을 바꾸면 지난 내역·분류 규칙·예산까지 함께 바뀌어요."}{" "}
+            (더미 화면 — 편집은 아직 동작하지 않아요)
+          </p>
           <div className="grid gap-7 md:grid-cols-[260px_minmax(0,1fr)]">
             <div>
               {(["income", "saving", "consumption"] as const).map((type) => (
@@ -98,19 +105,23 @@ export function CategoriesView() {
         </TabsContent>
 
         <TabsContent value="recurring">
-          <div className="mb-3 flex flex-wrap gap-2">
-            <Button disabled>+ 정기 항목</Button>
-            <Button variant="outline" disabled>
-              후보에서 등록
-            </Button>
-          </div>
+          {scope === "me" ? (
+            <div className="mb-3 flex flex-wrap gap-2">
+              <Button disabled>+ 정기 항목</Button>
+              <Button variant="outline" disabled>
+                후보에서 등록
+              </Button>
+            </div>
+          ) : (
+            <p className="mb-3 text-[13px] text-mut">구성원이 &ldquo;그룹에 보이기&rdquo;로 둔 정기 항목이에요. 추가·수정은 각자 내 가계부에서 해요.</p>
+          )}
           <SectionTitle note={`${items.length}개`}>정기 항목</SectionTitle>
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>출금일</TableHead>
-                  <TableHead>사람</TableHead>
+                  {scope === "group" && <TableHead>사람</TableHead>}
                   <TableHead>이름</TableHead>
                   <TableHead>분류</TableHead>
                   <TableHead className="text-right">예상 금액</TableHead>
@@ -122,11 +133,14 @@ export function CategoriesView() {
                 {items.map((it) => (
                   <TableRow key={it.id}>
                     <TableCell className="num">{it.dayOfMonth}일</TableCell>
-                    <TableCell>
-                      <MemberBadge name={memberName(it.memberId)} primary={it.memberId === "m-jh"} />
-                    </TableCell>
+                    {scope === "group" && (
+                      <TableCell>
+                        <MemberBadge name={memberName(it.memberId)} primary={it.mine} />
+                      </TableCell>
+                    )}
                     <TableCell>
                       {it.name} <NatureChip nature={it.nature} />
+                      {scope === "me" && !it.shared && <span className="ml-1.5 text-[11px] text-mut">그룹에 안 보임</span>}
                     </TableCell>
                     <TableCell className="text-mut">
                       {it.groupName} › {it.categoryName}

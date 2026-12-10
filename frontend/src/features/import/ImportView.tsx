@@ -2,14 +2,15 @@
 
 import { useState } from "react";
 import type { ImportStatus } from "@/api/types";
-import { MemberBadge, NatureChip, SectionTitle } from "@/components/kit";
+import { NatureChip, SectionTitle } from "@/components/kit";
+import { useLedgerScope } from "@/components/ledger-scope";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { IMPORT_LABEL } from "@/lib/labels";
 import { won } from "@/lib/money";
 import { cn } from "@/lib/utils";
-import { getImportHistory, getImportPreviewSample, getMembers, getRules } from "@/mocks/api";
+import { getImportHistory, getImportPreviewSample, getMe, getMembers, getRules } from "@/mocks/api";
 
 const STATUS_STYLE: Record<ImportStatus, string> = {
   new: "bg-ink text-background border-ink",
@@ -22,13 +23,14 @@ const MATCH_LABEL = { contains: "포함", equals: "일치", prefix: "시작" } a
 
 // SCR-50 엑셀 가져오기 (04_화면설계서.md 6절) — 검토 표는 08장 픽스처 A 예시
 export function ImportView() {
-  const members = getMembers();
-  const [owner, setOwner] = useState(members[0].id);
+  const { scope } = useLedgerScope();
+  const me = getMe();
+  const shareDefault = getMembers().find((m) => m.isMe)?.shareByDefault ?? false;
+  const [share, setShare] = useState(shareDefault);
   const [tab, setTab] = useState<"all" | ImportStatus>("all");
   const [rows, setRows] = useState(getImportPreviewSample);
   const history = getImportHistory();
   const rules = getRules();
-  const memberName = (id: string) => members.find((m) => m.id === id)?.displayName ?? "";
   const count = (s: ImportStatus) => rows.filter((r) => r.status === s).length;
   const visible = rows.filter((r) => (tab === "all" ? r.status !== "duplicate" : r.status === tab));
   const selected = rows.filter((r) => r.selected).length;
@@ -44,16 +46,10 @@ export function ImportView() {
         ))}
       </div>
 
-      <div className="mb-4 flex flex-wrap items-center gap-2.5">
-        <span>누구의 뱅크샐러드 파일인가요?</span>
-        <div className="flex">
-          {members.map((m) => (
-            <Button key={m.id} variant={owner === m.id ? "default" : "outline"} aria-pressed={owner === m.id} onClick={() => setOwner(m.id)}>
-              {m.displayName}
-            </Button>
-          ))}
-        </div>
-      </div>
+      <p className="mb-4 text-sm">
+        내 뱅크샐러드 파일을 올려 주세요. 가져온 내역은 항상 <b>내 가계부</b>에 저장돼요.
+        {scope === "group" && <span className="text-mut"> (지금 그룹 화면을 보고 있어도 마찬가지예요)</span>}
+      </p>
       <div className="mb-4 flex flex-wrap items-center gap-3.5 border-2 border-dashed border-line p-5">
         <span className="text-[13px] text-mut">
           뱅크샐러드에서 내보낸 .xlsx — “가계부 내역” 시트만 읽고 “뱅샐현황” 시트는 읽지 않아요. 파일은 이 브라우저 밖으로 나가지 않습니다.
@@ -63,7 +59,7 @@ export function ImportView() {
         </Button>
       </div>
       <div className="mb-3 border-l-[6px] border-signal bg-soft px-3.5 py-2.5 text-sm">
-        <b>뱅크샐러드_샘플.xlsx</b>에서 {rows.length}건을 읽어 <b>{memberName(owner)}</b> 내역과 비교했어요. 넣을 것만 체크하세요.
+        <b>뱅크샐러드_샘플.xlsx</b>에서 {rows.length}건을 읽어 <b>내 가계부</b>의 가져온 내역과 비교했어요. 넣을 것만 체크하세요.
       </div>
 
       <div className="my-3 flex flex-wrap gap-1.5">
@@ -84,6 +80,12 @@ export function ImportView() {
         >
           추천대로 선택
         </Button>
+        {me.group && (
+          <label className="flex min-h-9 items-center gap-2 text-sm">
+            <Checkbox checked={share} onCheckedChange={(v) => setShare(v === true)} aria-label="그룹에 반영" />
+            이번에 가져온 내역 {me.group.name}에 반영
+          </label>
+        )}
         <Button size="sm" disabled={!selected}>
           선택한 {selected}건 반영 (준비 중)
         </Button>
@@ -155,7 +157,6 @@ export function ImportView() {
             {history.map((b) => (
               <li key={b.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-grey py-2 text-sm">
                 <span className="flex items-center gap-2">
-                  <MemberBadge name={memberName(b.memberId)} primary={b.memberId === "m-jh"} />
                   {b.fileName} <span className="text-[13px] text-mut">{b.importedAt}</span>
                 </span>
                 <span className="text-[13px] text-mut">
