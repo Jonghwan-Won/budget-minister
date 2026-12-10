@@ -23,7 +23,7 @@
 
 ## 저장소 구조
 ```
-backend/    Spring Boot 4.2 · Kotlin · JDK 25 · Gradle(Kotlin DSL)
+backend/    Spring Boot 4.2 · Java 25 · Gradle(빌드 스크립트는 Kotlin DSL)
 frontend/   Next.js 16 · TypeScript · Node 26 · Yarn 4
 deploy/     docker-compose(운영 / 개발 DB), Tailscale serve 설정, 백업 스크립트 — 값은 전부 자리표시자
 ```
@@ -41,7 +41,7 @@ Windows에서는 `./gradlew` 대신 `gradlew.bat`.
 ./gradlew test                    # 단위 테스트 (DB 불필요, 로컬에서 실행)
 ./gradlew integrationTest         # 통합 테스트 (Testcontainers — Docker 필요, CI에서 실행)
 ./gradlew build                   # 전체 빌드 (integrationTest 제외하려면 -x integrationTest)
-# 정적 분석(ktlint/detekt)은 보류 중 — Kotlin 2.4 호환 문제. build.gradle.kts의 TODO 참고
+# 정적 분석 도구는 아직 없음 — Java 기준 도구 도입은 사용자와 정한 뒤 추가(build.gradle.kts의 TODO)
 
 # 프론트 (frontend/)
 yarn install --immutable
@@ -60,9 +60,9 @@ yarn gen:api                      # (M2에서 추가) 백엔드 OpenAPI(/api/doc
 ```
 api/            @RestController, 요청·응답 DTO, 오류 처리(@RestControllerAdvice)
 application/    서비스(@Transactional). 구현이 둘 이상일 때만 interface + Impl
-domain/         순수 Kotlin 계산·규칙. Spring·JPA·MyBatis import 금지
+domain/         순수 Java 계산·규칙. Spring·JPA·MyBatis import 금지
 infra/persistence/jpa/       JPA 엔티티·리포지토리 (단순 CRUD)
-infra/persistence/mybatis/   Mapper 인터페이스·결과 data class·TypeHandler (+ resources/mapper/*.xml)
+infra/persistence/mybatis/   Mapper 인터페이스·결과 record·TypeHandler (+ resources/mapper/*.xml)
 infra/security/  Spring Security, 허용 목록, CSRF, 레이트 리밋
 ```
 - 컨트롤러는 얇게: 검증 → 서비스 호출 → DTO 반환. 엔티티를 응답으로 내보내지 않는다.
@@ -83,16 +83,17 @@ QueryDSL은 쓰지 않는다. 새 라이브러리가 필요하다고 판단되�
 - 같은 트랜잭션에서 JPA로 바꾼 뒤 MyBatis를 쓰기 전에 `entityManager.flush()`. MyBatis로 바꾼 행을 JPA로 다시 읽을 땐 `clear()` 또는 새로 조회. 가능하면 한 유스케이스에서는 한 방식만.
 - `spring.jpa.open-in-view=false`, `ddl-auto=validate`. 2차 캐시·Redis는 쓰지 않는다.
 
-### Kotlin + JPA
-- 엔티티는 일반 `class`(data class 금지). `equals`/`hashCode`는 id만, `toString`에 연관 필드 금지.
-- 바뀌는 필드만 `var`, 변경은 의미 있는 메서드(`rename()`, `reclassify()`)로.
-- id는 앱에서 생성한 UUID(non-null) + `Persistable` 공통 `BaseEntity`.
+### Java + JPA
+- 엔티티는 일반 `class`(record 금지). JPA용 `protected` 기본 생성자를 둔다. `equals`/`hashCode`는 id만, `toString`에 연관 필드 금지.
+- public setter를 두지 않는다. 바뀌는 필드만 `final` 없이 두고, 변경은 의미 있는 메서드(`rename()`, `reclassify()`)로.
+- id는 앱에서 생성한 UUID(not null) + `Persistable` 공통 `BaseEntity`.
 - 연관관계 최소화: 대부분 id로 참조. 필요하면 `@ManyToOne(fetch = LAZY)`만, 양방향·컬렉션 매핑 금지.
-- 조회 결과 없음은 `Optional` 대신 nullable 반환.
-- 요청 DTO 검증은 `@field:NotNull`처럼 use-site target을 붙인다.
+- 조회 결과 없음은 `Optional`로 반환(Spring Data 기본). 필드·파라미터에는 `Optional`을 쓰지 않는다.
+- 요청·응답 DTO는 `record`. 검증 어노테이션(`@NotNull` 등)은 record 컴포넌트에 붙인다.
+- Lombok은 쓰지 않는다(새 라이브러리 — 필요하면 먼저 사용자에게 묻는다).
 
-### Kotlin + MyBatis
-- 결과 타입은 전용 `data class`(엔티티와 섞지 않음). 파라미터는 `@Param` 명시.
+### Java + MyBatis
+- 결과 타입은 전용 `record`(엔티티와 섞지 않음). 파라미터는 `@Param` 명시.
 - `map-underscore-to-camel-case`, `arg-name-based-constructor-auto-mapping` 사용. UUID·enum·`YearMonth`·`text[]`는 등록된 TypeHandler 사용.
 - 대량 insert는 1,000건 단위로 나눈다.
 
@@ -136,7 +137,7 @@ LEFT JOIN CATEGORY      B
 - 서비스 워커는 정적 파일만 캐시하고 `/api/**` 응답은 캐시하지 않는다.
 
 ## 도메인 핵심 (자세한 건 02장)
-- 금액은 원 단위 **정수(Long / bigint)**. `Double`·`Float` 금지. 환불은 음수 지출.
+- 금액은 원 단위 **정수(`long` / bigint)**. `Double`·`Float` 금지. 환불은 음수 지출.
 - 지출 구분은 `저축성`·`고정`·`변동`, 수입은 `수입`. 이체·숨김은 어떤 합계에도 넣지 않는다.
 - 모은 돈 = 수입 − 고정 − 변동 (= 저축성 + 잔액).
 - 날짜·시간은 Asia/Seoul 기준, `LocalDate`/`LocalTime`/`YearMonth`로 다룬다(`Clock` 주입해서 "오늘"을 테스트 가능하게).
@@ -152,7 +153,7 @@ LEFT JOIN CATEGORY      B
 - `e2e` 프로필 전용 테스트 로그인은 운영 프로필에서 빈(bean)이 등록되지 않아야 한다.
 
 ## 테스트
-- `domain/` 변경에는 단위 테스트(JUnit + MockK + AssertJ)를 같이 쓴다. 기대값은 `08_테스트시나리오.md`의 표를 그대로 옮긴다(픽스처는 `src/test/resources/fixtures/`).
+- `domain/` 변경에는 단위 테스트(JUnit 5 + AssertJ)를 같이 쓴다. 테스트 이름은 `@DisplayName`에 한국어로. 기대값은 `08_테스트시나리오.md`의 표를 그대로 옮긴다(픽스처는 `src/test/resources/fixtures/`).
 - MyBatis XML 쿼리는 `integrationTest`에서 한 번 이상 실제로 실행한다. 다른 가구 데이터가 섞여 나오지 않는지도 확인한다.
 - 로컬에서는 `./gradlew test`(단위)와 `yarn test`만 돌릴 수 있다. 통합·E2E 결과는 push 후 GitHub Actions에서 확인하고, 아직 확인 전이면 "CI 미확인"이라고 보고한다.
 - 테스트를 통과시키려고 기대값이나 단언을 바꾸지 않는다. 기대값이 틀렸다고 판단되면 근거와 함께 사용자에게 묻는다.
