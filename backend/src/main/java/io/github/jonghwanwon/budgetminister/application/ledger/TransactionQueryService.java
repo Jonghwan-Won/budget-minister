@@ -7,6 +7,7 @@ import io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.Transactio
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.YearMonth;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -50,6 +51,16 @@ public class TransactionQueryService {
                         r.memo() == null ? "" : r.memo(), r.source()))
                 .toList();
         return new MonthList(new Summary(kpi.income(), kpi.consumption(), kpi.saving(), kpi.fixed(), kpi.variable()), items);
+    }
+
+    /** 결제수단 자동완성 목록. 아직 아무것도 없어도 "현금"은 항상 넣는다 */
+    @Transactional(readOnly = true)
+    public List<String> paymentMethods() {
+        List<String> used = transactions.selectPaymentMethods(me.ledgerId(), 100);
+        if (used.contains("현금")) return used;
+        List<String> withCash = new ArrayList<>(used);
+        withCash.add("현금");
+        return withCash;
     }
 
     @Transactional(readOnly = true)

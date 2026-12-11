@@ -4,6 +4,8 @@ import { TopTabs } from "@/components/TopTabs";
 // 실제 가계부(백엔드 연결). 백엔드가 준비된 화면만 탭에 둔다 — 나머지는 /demo에서 미리 본다.
 // 지금은 로그인 없이 로컬 사용자 한 명("나")으로 동작한다(dev 프로필, 이 PC 전용).
 const TABS = [
+  { href: "/report", label: "연간" },
+  { href: "/month", label: "월간" },
   { href: "/ledger", label: "내역" },
   { href: "/import", label: "엑셀 가져오기" },
 ];

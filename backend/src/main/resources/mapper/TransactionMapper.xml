@@ -48,6 +48,122 @@ LEFT JOIN CATEGORY_GROUP  C
       AND A.tx_date <![CDATA[<]]> #{to}
     </select>
 
+    <select id="selectCategory" resultType="io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.TransactionMapper$CategoryInfo">
+   SELECT B.type::text   AS group_type
+        , A.nature::text AS nature
+     FROM CATEGORY        A
+     JOIN CATEGORY_GROUP  B
+       ON A.group_id = B.id
+    WHERE 1=1
+      AND B.ledger_id = #{ledgerId}
+      AND A.id = #{categoryId}
+    </select>
+
+    <select id="selectOwn" resultType="io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.TransactionMapper$OwnTx">
+   SELECT A.id
+        , A.kind::text            AS kind
+        , A.source::text          AS source
+        , A.bk_type IS NOT NULL   AS imported
+     FROM TRANSACTIONS  A
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.id = #{id}
+    </select>
+
+    <insert id="insertManual">
+   INSERT
+     INTO TRANSACTIONS
+        ( id
+        , ledger_id
+        , tx_date
+        , tx_time
+        , kind
+        , nature
+        , category_id
+        , exclude_reason
+        , description
+        , amount
+        , payment_method
+        , memo
+        , source
+        , created_by
+        , updated_by
+        )
+   VALUES
+        ( #{t.id}
+        , #{ledgerId}
+        , #{t.txDate}
+        , #{t.txTime}
+        , CAST(#{t.kind} AS tx_kind)
+        , CAST(#{t.nature} AS nature)
+        , #{t.categoryId}
+        , #{t.excludeReason}
+        , #{t.description}
+        , #{t.amount}
+        , #{t.paymentMethod}
+        , #{t.memo}
+        , 'manual'
+        , #{userId}
+        , #{userId}
+        )
+    </insert>
+
+    <!-- 뱅샐 원본(bk_*)과 출처는 그대로 둔다 -->
+    <update id="updateTx">
+   UPDATE TRANSACTIONS  A
+      SET tx_date         = #{t.txDate}
+        , tx_time         = #{t.txTime}
+        , kind            = CAST(#{t.kind} AS tx_kind)
+        , nature          = CAST(#{t.nature} AS nature)
+        , category_id     = #{t.categoryId}
+        , exclude_reason  = #{t.excludeReason}
+        , description     = #{t.description}
+        , amount          = #{t.amount}
+        , payment_method  = #{t.paymentMethod}
+        , memo            = #{t.memo}
+        , updated_by      = #{userId}
+        , updated_at      = now()
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.id = #{t.id}
+    </update>
+
+    <delete id="deleteTx">
+   DELETE
+     FROM TRANSACTIONS  A
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.id = #{id}
+    </delete>
+
+    <update id="hideTx">
+   UPDATE TRANSACTIONS  A
+      SET kind             = 'hidden'
+        , nature           = NULL
+        , category_id      = NULL
+        , exclude_reason   = #{reason}
+        , shared_group_id  = NULL
+        , updated_by       = #{userId}
+        , updated_at       = now()
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.id = #{id}
+    </update>
+
+    <select id="selectPaymentMethods" resultType="string">
+   SELECT A.payment_method
+     FROM TRANSACTIONS  A
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.payment_method <![CDATA[<>]]> ''
+    GROUP
+       BY A.payment_method
+    ORDER
+       BY COUNT(*) DESC
+        , MAX(A.tx_date) DESC
+    LIMIT #{limit}
+    </select>
+
     <select id="selectMonths" resultType="string">
    SELECT DISTINCT to_char(A.tx_date, 'YYYY-MM') AS ym
      FROM TRANSACTIONS  A

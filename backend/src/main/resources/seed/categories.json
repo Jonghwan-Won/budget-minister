@@ -2,7 +2,7 @@
   "_comment": "가구 생성 시 기본 분류 체계. type: income|saving|consumption, nature: income|saving|fixed|variable. 배열 순서 = sort_order. 프로토타입 TAX0 + FIXED 집합과 동일.",
   "groups": [
     { "name": "수입", "type": "income", "protected": true, "categories": [
-      ["이월","income"],["급여","income"],["수당","income"],["상여","income"],["투자수익","income"],["이자","income"],["부수익","income"],["처분소득","income"],["기타 수입","income"] ] },
+      ["이월","income"],["급여","income"],["수당","income"],["상여","income"],["투자수익","income"],["이자","income"],["부수익","income"],["처분소득","income"],["기타 수입","income"],["정산·분담","income","settlement"] ] },
     { "name": "저축성지출", "type": "saving", "protected": true, "categories": [
       ["예/적금","saving"],["주택청약","saving"],["퇴직연금","saving"],["비상금","saving"],["투자","saving"],["기타 저축","saving"] ] },
     { "name": "식비", "type": "consumption", "categories": [
@@ -24,7 +24,7 @@
     { "name": "유류교통비", "type": "consumption", "categories": [
       ["자동차보험","fixed"],["자동차할부","fixed"],["자동차세","fixed"],["유류비/충전비","variable"],["수리비","variable"],["톨비/하이패스","variable"],["주차비","variable"],["버스/지하철","variable"],["택시","variable"],["기차","variable"],["항공","variable"],["기타 교통","variable"] ] },
     { "name": "통신비", "type": "consumption", "categories": [
-      ["핸드폰","fixed"],["인터넷","fixed"],["IPTV","fixed"],["우편/택배","variable"],["기타 통신","variable"] ] },
+      ["핸드폰","fixed"],["인터넷","fixed"],["IPTV","fixed"],["구독서비스","fixed"],["우편/택배","variable"],["기타 통신","variable"] ] },
     { "name": "경조사회비", "type": "consumption", "categories": [
       ["축의금","variable"],["조의금","variable"],["기부금","variable"],["모임회비","variable"],["선물","variable"],["용돈","variable"],["기타 경조사","variable"] ] },
     { "name": "♥신혼여행", "type": "consumption", "categories": [

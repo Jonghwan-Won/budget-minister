@@ -3,6 +3,7 @@ package io.github.jonghwanwon.budgetminister.infra.security;
 import io.github.jonghwanwon.budgetminister.application.CurrentUser;
 import io.github.jonghwanwon.budgetminister.application.ledger.LedgerSetupService;
 import io.github.jonghwanwon.budgetminister.application.ledger.LedgerSetupService.UserLedger;
+import io.github.jonghwanwon.budgetminister.domain.user.AuthProvider;
 import java.util.UUID;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -17,7 +18,7 @@ import org.springframework.stereotype.Component;
 @Profile("dev")
 public class LocalDevUser implements CurrentUser, ApplicationRunner {
 
-    static final String GOOGLE_SUB = "local-dev";
+    static final String SUBJECT = "local-dev";
 
     private final LedgerSetupService setup;
     private volatile UserLedger current;
@@ -28,7 +29,7 @@ public class LocalDevUser implements CurrentUser, ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        current = setup.ensure(GOOGLE_SUB, "me@localhost", "나");
+        current = setup.ensure(AuthProvider.LOCAL, SUBJECT, "me@localhost", "나");
     }
 
     @Override

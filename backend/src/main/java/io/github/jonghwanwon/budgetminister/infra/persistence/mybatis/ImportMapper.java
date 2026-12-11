@@ -79,6 +79,9 @@ public interface ImportMapper {
     /** 이 묶음보다 나중에 반영된(되돌리지 않은) 묶음이 이 묶음의 내역을 수정한 건수 */
     int countLaterUpdates(@Param("ledgerId") UUID ledgerId, @Param("batchId") UUID batchId);
 
+    /** 이 묶음이 넣거나 고친 내역 중 반영 뒤 사용자가 고친 건수(updated_at이 반영 시각보다 늦음) */
+    int countEditedAfter(@Param("ledgerId") UUID ledgerId, @Param("batchId") UUID batchId);
+
     int deleteTransactions(@Param("ledgerId") UUID ledgerId, @Param("ids") Collection<UUID> ids);
 
     void markUndone(@Param("batchId") UUID batchId, @Param("userId") UUID userId);

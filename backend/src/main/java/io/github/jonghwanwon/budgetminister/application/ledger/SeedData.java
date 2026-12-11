@@ -27,7 +27,8 @@ public final class SeedData {
 
     public record SeedGroup(String name, GroupType type, boolean isProtected, List<SeedCategory> categories) {}
 
-    public record SeedCategory(String name, Nature nature) {}
+    /** @param settlement 정산 성격 수입(categories.json 세 번째 값 "settlement") — 결산의 실수입에서 뺀다 */
+    public record SeedCategory(String name, Nature nature, boolean settlement) {}
 
     public record SeedRule(String keyword, String groupName, String categoryName, MatchType matchType) {}
 
@@ -89,7 +90,8 @@ public final class SeedData {
         for (JsonNode g : root.get("groups")) {
             List<SeedCategory> cats = new ArrayList<>();
             for (JsonNode c : g.get("categories")) {
-                cats.add(new SeedCategory(c.get(0).asString(), Nature.fromDb(c.get(1).asString())));
+                boolean settlement = c.size() > 2 && "settlement".equals(c.get(2).asString());
+                cats.add(new SeedCategory(c.get(0).asString(), Nature.fromDb(c.get(1).asString()), settlement));
             }
             boolean isProtected = g.has("protected") && g.get("protected").asBoolean();
             result.add(new SeedGroup(g.get("name").asString(), GroupType.fromDb(g.get("type").asString()), isProtected, List.copyOf(cats)));

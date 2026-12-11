@@ -9,6 +9,7 @@ function Segmented<T extends string>({
   onChange,
   options,
   label,
+  disabled = false,
   className,
 }: {
   value: T
@@ -16,19 +17,23 @@ function Segmented<T extends string>({
   options: readonly (readonly [T, string])[]
   /** 스크린리더용 묶음 이름 */
   label: string
+  /** 아직 고를 수 없을 때(앞 칸을 먼저 골라야 할 때) 자리는 그대로 두고 흐리게 */
+  disabled?: boolean
   className?: string
 }) {
   return (
-    <div data-slot="segmented" role="group" aria-label={label} className={cn("flex", className)}>
+    <div data-slot="segmented" role="group" aria-label={label} aria-disabled={disabled || undefined} className={cn("flex", className)}>
       {options.map(([v, text]) => (
         <button
           key={v}
           type="button"
           aria-pressed={value === v}
+          disabled={disabled}
           onClick={() => onChange(v)}
           className={cn(
-            "min-h-11 cursor-pointer border-2 border-line px-3.5 text-sm font-bold not-first:-ml-0.5 focus-visible:relative focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring",
+            "min-h-11 cursor-pointer border-2 border-line px-3.5 text-sm font-bold not-first:-ml-0.5 focus-visible:relative focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default disabled:border-grey disabled:text-mut disabled:hover:bg-background",
             value === v ? "bg-ink text-background" : "bg-background text-ink hover:bg-soft",
+            disabled && value === v && "border-grey bg-grey text-ink",
           )}
         >
           {text}

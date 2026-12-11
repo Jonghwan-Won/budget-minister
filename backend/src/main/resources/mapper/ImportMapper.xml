@@ -273,6 +273,20 @@
                                   AND D.batch_id = #{batchId})
     </select>
 
+    <!-- 반영과 같은 트랜잭션에서 넣고 고친 행은 updated_at = imported_at(now()가 같음). 그보다 늦으면 나중에 고친 것 -->
+    <select id="countEditedAfter" resultType="int">
+   SELECT COUNT(*)
+     FROM IMPORT_BATCH_CHANGE  A
+     JOIN IMPORT_BATCH         B
+       ON A.batch_id = B.id
+     JOIN TRANSACTIONS         C
+       ON C.id = A.transaction_id
+    WHERE 1=1
+      AND B.ledger_id = #{ledgerId}
+      AND B.id = #{batchId}
+      AND C.updated_at <![CDATA[>]]> B.imported_at
+    </select>
+
     <delete id="deleteTransactions">
    DELETE
      FROM TRANSACTIONS  A

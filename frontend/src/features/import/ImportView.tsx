@@ -1,5 +1,6 @@
 "use client";
 
+import { FileSpreadsheetIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, api } from "@/api/client";
@@ -18,7 +19,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EmptyState, LoadingState, Notice } from "@/components/ui/status";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { IMPORT_LABEL } from "@/lib/labels";
@@ -48,8 +48,8 @@ const STATUS_BADGE = {
 type Filter = "all" | "review" | ImportStatus;
 const FILTERS: [Filter, string][] = [
   ["all", "전체"],
-  ["review", "확인 필요"],
   ["new", "신규"],
+  ["review", "분류 필요"],
   ["changed", "변경"],
   ["suspect", "의심"],
   ["excluded", "제외"],
@@ -69,7 +69,9 @@ export function ImportView() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [history, setHistory] = useState<ImportBatchRecord[] | null>(null);
+  const [confirmApply, setConfirmApply] = useState(false);
   const [undoTarget, setUndoTarget] = useState<ImportBatchRecord | null>(null);
+  const [forceTarget, setForceTarget] = useState<{ batch: ImportBatchRecord; message: string } | null>(null);
   const [groups, setGroups] = useState<CategoryGroupTree[]>([]);
   const [overrides, setOverrides] = useState<Record<number, RowOverride>>({});
   const [touched, setTouched] = useState<Record<number, true>>({});
@@ -132,6 +134,14 @@ export function ImportView() {
     }
   }
 
+  /** 올린 파일과 검토 내역을 지운다(서버에는 저장된 게 없다) */
+  function clearFile() {
+    setPreview(null);
+    setRows(null);
+    setFileName("");
+    setFilter("all");
+  }
+
   async function onFile(file: File) {
     setError(null);
     setNotice(null);
@@ -163,8 +173,7 @@ export function ImportView() {
       setNotice(
         `반영했어요. 추가 ${res.added}건, 숨김 ${res.hidden}건(다음 가져오기에서 중복 처리), 수정 ${res.updated}건, 중복 ${res.skipped}건 건너뜀.`,
       );
-      setPreview(null);
-      setRows(null);
+      clearFile();
       loadHistory();
     } catch (e) {
       if (e instanceof ApiError && e.code === "PREVIEW_STALE" && e.details) {
@@ -178,13 +187,18 @@ export function ImportView() {
     }
   }
 
-  async function undo(batch: ImportBatchRecord) {
+  /** force = 가져온 뒤 고친 내역이 있어도 되돌린다(확인창에서 한 번 더 물은 뒤) */
+  async function undo(batch: ImportBatchRecord, force = false) {
     setError(null);
     try {
-      const res = await api.post<{ deleted: number; restored: number }>(`/imports/${batch.id}/undo`);
+      const res = await api.post<{ deleted: number; restored: number }>(`/imports/${batch.id}/undo${force ? "?force=true" : ""}`);
       setNotice(`되돌렸어요. 삭제 ${res.deleted}건, 복원 ${res.restored}건.`);
       loadHistory();
     } catch (e) {
+      if (e instanceof ApiError && e.code === "EDITED_AFTER_IMPORT") {
+        setForceTarget({ batch, message: e.message });
+        return;
+      }
       setError(e instanceof ApiError ? e.message : "되돌리지 못했어요.");
     }
   }
@@ -195,38 +209,59 @@ export function ImportView() {
       filter === "all" ? true : filter === "review" ? isReview(r) : r.status === filter,
     );
   }, [preview, filter, isReview]);
-  /** 확인 필요 행을 뱅샐 "타입/대분류"별로 묶은 건수 — 어떤 매핑·규칙이 모자란지 한눈에 */
-  const reviewGroups = useMemo(() => {
-    if (!preview) return [];
-    const m = new Map<string, number>();
-    for (const r of preview.rows) {
-      if (!isReview(r)) continue;
-      const key = `${r.raw.type}/${r.raw.cat}`;
-      m.set(key, (m.get(key) ?? 0) + 1);
-    }
-    return [...m.entries()].sort((a, b) => b[1] - a[1]);
-  }, [preview, isReview]);
-  const reviewCount = reviewGroups.reduce((sum, [, n]) => sum + n, 0);
+  /** 신규 중 분류를 못 찾아 기타로 들어갈 행(직접 고친 행 제외) */
+  const reviewCount = preview ? preview.rows.filter(isReview).length : 0;
   const selectedCount = preview ? preview.rows.filter((r) => r.selectable && selected[r.index]).length : 0;
+
+  /** 헤더 체크박스: 지금 걸러 보이는 행 중 반영할 수 있는 행 전체 */
+  const visibleSelectable = visible.filter((r) => r.selectable);
+  const visibleChecked = visibleSelectable.filter((r) => selected[r.index]).length;
+  const headerChecked: boolean | "indeterminate" =
+    visibleChecked === 0 ? false : visibleChecked === visibleSelectable.length ? true : "indeterminate";
+  const toggleAllVisible = () => {
+    const next = headerChecked !== true;
+    setSelected((s) => ({ ...s, ...Object.fromEntries(visibleSelectable.map((r) => [r.index, next])) }));
+    setTouched((t) => ({ ...t, ...Object.fromEntries(visibleSelectable.map((r) => [r.index, true as const])) }));
+  };
+  const hasChanges = Object.keys(overrides).length > 0 || Object.keys(touched).length > 0;
 
   return (
     <div className="band">
+      {/* 탭 아래 괘선과 겹치지 않게 섹션 제목 없이 둔다. 파일을 고르면 파일명·건수·X(지우기)로 바뀐다 */}
       <section className="mb-10">
-        <SectionTitle note="뱅크샐러드 앱 › 설정 › 데이터 내보내기로 받은 .xlsx">파일 고르기</SectionTitle>
-        <div className="flex flex-wrap items-center gap-3">
-          <input
-            ref={fileInput}
-            type="file"
-            accept=".xlsx,.xls"
-            className="sr-only"
-            id="import-file"
-            onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])}
-          />
-          <Button asChild disabled={busy}>
-            <label htmlFor="import-file">{busy ? "읽는 중…" : "엑셀 파일 선택"}</label>
-          </Button>
-          <span className="text-[13px] text-mut">파일은 이 브라우저에서만 읽어요. 서버에는 날짜·금액·내용 같은 행 값만 보내요.</span>
-        </div>
+        <input
+          ref={fileInput}
+          type="file"
+          accept=".xlsx,.xls"
+          className="sr-only"
+          id="import-file"
+          onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])}
+        />
+        {rows ? (
+          <div className="flex min-h-11 items-center gap-3 border-2 border-line py-1 pr-1 pl-4">
+            <FileSpreadsheetIcon className="size-5 shrink-0" aria-hidden />
+            <span className="min-w-0 flex-1">
+              <b className="block truncate font-bold">{fileName}</b>
+              <small className="text-xs text-mut">
+                전체 <span className="num">{rows.length.toLocaleString("ko-KR")}</span>건
+              </small>
+            </span>
+            <Button variant="ghost" size="icon" onClick={clearFile} disabled={busy} aria-label="올린 파일 지우기">
+              <XIcon />
+            </Button>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Button asChild disabled={busy}>
+              <label htmlFor="import-file">{busy ? "읽는 중…" : "엑셀 파일 선택"}</label>
+            </Button>
+            <span className="text-[13px] text-mut">
+              뱅크샐러드 앱 › 설정 › 데이터 내보내기로 받은 .xlsx 파일을 골라 주세요.
+              <br />
+              파일은 이 브라우저에서만 읽어요. 서버에는 날짜·금액·내용 같은 행 값만 보내요.
+            </span>
+          </div>
+        )}
         {error && <Notice tone="signal" className="mt-4">{error}</Notice>}
         {notice && (
           <Notice className="mt-4">
@@ -242,48 +277,55 @@ export function ImportView() {
 
       {preview && (
         <section className="mb-10">
-          <SectionTitle note={fileName}>검토</SectionTitle>
-          <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
-            {(["new", "changed", "suspect", "excluded", "duplicate"] as const).map((s) => (
-              <Badge key={s} variant={STATUS_BADGE[s]}>
-                {IMPORT_LABEL[s]} {preview.counts[s]}
-              </Badge>
-            ))}
-            {reviewCount > 0 && <Badge variant="signal">확인 필요 {reviewCount}</Badge>}
-            {Object.keys(overrides).length > 0 && <Badge variant="outline">직접 수정 {Object.keys(overrides).length}</Badge>}
-          </div>
-          <p className="mt-0 mb-3 text-[13px] text-mut">
-            분류 칸을 누르면 고칠 수 있어요. &ldquo;다음에도 이 분류로&rdquo;를 켜 두면 같은 내용의 다른 행도 함께 바뀌고 다음 파일부터 자동으로 분류돼요.
+          <SectionTitle>검토</SectionTitle>
+          <p className="mt-0 mb-3 text-[13px] leading-relaxed text-mut">
+            <b className="text-ink">상태</b>는 기존 내역과 비교한 결과예요.
+            <br />
+            신규·변경·의심은 반영하고, 제외(내 계좌 간 이체·카드대금·0원)는 내역에 회색으로 남기되 합계에서 빼고, 중복은 건너뛰어요.
+            <br />
+            짝 없는 이체는 돈이 실제로 오간 것으로 보고, 나간 돈은 지출·들어온 돈은 수입으로 넣어요.
+            <br />
+            <b className="text-signal">분류 필요</b>는 분류를 못 찾아 &ldquo;기타&rdquo;로 들어갈 행이에요.
+            <br />
+            분류 칸을 눌러 고치고, &ldquo;다음에도 이 분류로&rdquo;를 켜 두면 같은 내용의 다른 행과 다음 파일도 자동으로 분류돼요.
           </p>
-          {reviewGroups.length > 0 && (
-            <Notice tone="signal" className="mb-4">
-              <span className="font-bold">확인 필요 뱅샐 분류:</span>
-              {reviewGroups.map(([key, n]) => (
-                <span key={key}>
-                  {key} <b className="num">{n}</b>
-                </span>
-              ))}
-            </Notice>
-          )}
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <Select value={filter} onValueChange={(v) => { setFilter(v as Filter); setLimit(PAGE); }}>
-              <SelectTrigger aria-label="상태로 거르기">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {FILTERS.map(([v, label]) => (
-                  <SelectItem key={v} value={v}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {/* 상태별 건수를 겸한 거르기 버튼. 고른 것은 검정 채움, 0건은 흐리게 */}
+            <div role="group" aria-label="상태로 거르기" className="flex flex-wrap gap-2">
+              {FILTERS.map(([v, label]) => {
+                const n = v === "all" ? preview.rows.length : v === "review" ? reviewCount : preview.counts[v];
+                const on = filter === v;
+                return (
+                  <button
+                    key={v}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => { setFilter(v); setLimit(PAGE); }}
+                    className={cn(
+                      "min-h-11 cursor-pointer border-2 px-3 text-sm font-bold whitespace-nowrap focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                      on ? "border-ink bg-ink text-background" : "border-line bg-background hover:bg-soft",
+                      !on && n === 0 && "border-grey text-mut",
+                      !on && n > 0 && (v === "review" || v === "changed" || v === "suspect") && "border-signal text-signal",
+                    )}
+                  >
+                    {label} <span className="num">{n.toLocaleString("ko-KR")}</span>
+                  </button>
+                );
+              })}
+            </div>
             <div className="flex flex-wrap items-center gap-3">
-              <span className="text-sm text-mut">{selectedCount}건 반영</span>
-              <Button variant="outline" onClick={() => { setPreview(null); setRows(null); }} disabled={busy}>
-                취소
+              <span className="text-sm text-mut">
+                {Object.keys(overrides).length > 0 && (
+                  <>
+                    직접 수정 <span className="num">{Object.keys(overrides).length.toLocaleString("ko-KR")}</span>건 ·{" "}
+                  </>
+                )}
+                <span className="num">{selectedCount.toLocaleString("ko-KR")}</span>건 반영
+              </span>
+              <Button variant="ghost" onClick={() => showPreview(preview)} disabled={busy || !hasChanges}>
+                초기화
               </Button>
-              <Button onClick={apply} disabled={busy}>
+              <Button onClick={() => setConfirmApply(true)} disabled={busy}>
                 {busy ? "반영하는 중…" : "반영"}
               </Button>
             </div>
@@ -295,8 +337,15 @@ export function ImportView() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-11">반영</TableHead>
-                    <TableHead>상태</TableHead>
+                    <TableHead className="w-11">
+                      <Checkbox
+                        checked={headerChecked}
+                        disabled={visibleSelectable.length === 0}
+                        onCheckedChange={toggleAllVisible}
+                        aria-label="보이는 행 전체 반영"
+                      />
+                    </TableHead>
+                    <TableHead className="w-16">상태</TableHead>
                     <TableHead>일시</TableHead>
                     <TableHead>내용</TableHead>
                     <TableHead>분류</TableHead>
@@ -322,7 +371,7 @@ export function ImportView() {
               </Table>
               {visible.length > limit && (
                 <Button variant="outline" className="mt-3" onClick={() => setLimit((l) => l + PAGE)}>
-                  {visible.length - limit}건 더 보기
+                  + 더 보기 (<span className="num">{limit.toLocaleString("ko-KR")} / {visible.length.toLocaleString("ko-KR")}</span>)
                 </Button>
               )}
             </>
@@ -367,6 +416,18 @@ export function ImportView() {
       />
 
       <ConfirmDialog
+        open={confirmApply}
+        onOpenChange={setConfirmApply}
+        title="가계부에 반영할까요?"
+        description={preview ? applySummary(preview.rows, selected) : undefined}
+        confirmLabel="반영"
+        onConfirm={() => {
+          setConfirmApply(false);
+          apply();
+        }}
+      />
+
+      <ConfirmDialog
         open={undoTarget !== null}
         onOpenChange={(o) => !o && setUndoTarget(null)}
         title="이 가져오기를 되돌릴까요?"
@@ -375,8 +436,38 @@ export function ImportView() {
         destructive
         onConfirm={() => undoTarget && undo(undoTarget)}
       />
+
+      <ConfirmDialog
+        open={forceTarget !== null}
+        onOpenChange={(o) => !o && setForceTarget(null)}
+        title="그래도 되돌릴까요?"
+        description={forceTarget?.message}
+        confirmLabel="수정까지 되돌리기"
+        destructive
+        onConfirm={() => forceTarget && undo(forceTarget.batch, true)}
+      />
     </div>
   );
+}
+
+/** 반영 확인창 문구: 체크 상태대로 무엇이 몇 건 생기고 바뀌는지 (건수만 세고 금액은 계산하지 않는다) */
+function applySummary(rows: ImportJudgedRow[], selected: Record<number, boolean>) {
+  let added = 0;
+  let transfers = 0;
+  let updated = 0;
+  let hidden = 0;
+  for (const r of rows) {
+    const on = r.selectable && selected[r.index];
+    if (r.status === "new" || r.status === "excluded") {
+      if (!on) hidden++;
+      else if (r.status === "excluded") transfers++;
+      else added++;
+    } else if ((r.status === "changed" || r.status === "suspect") && on) updated++;
+  }
+  const n = (v: number) => v.toLocaleString("ko-KR");
+  const parts = [`내역 추가 ${n(added)}건`, `이체(합계 제외) ${n(transfers)}건`, `기존 내역 수정 ${n(updated)}건`];
+  if (hidden > 0) parts.push(`숨김 ${n(hidden)}건`);
+  return `${parts.join(" · ")}. 반영한 뒤에도 아래 가져오기 기록에서 되돌릴 수 있어요.`;
 }
 
 /** 서버 시각(UTC 포함 ISO)을 이 기기 시간대의 "YYYY-MM-DD HH:mm"으로 */
@@ -434,7 +525,8 @@ function PreviewRowView({
     <>
       {shown.groupName ? (
         <span className="flex flex-wrap items-center gap-1.5">
-          {shown.nature && shown.kind !== "income" && <NatureChip nature={shown.nature} />}
+          {review && <Badge variant="signal">분류 필요</Badge>}
+          {shown.nature && shown.kind !== "income" && !review && <NatureChip nature={shown.nature} />}
           <span>
             {shown.groupName} › {shown.categoryName}
           </span>
@@ -442,7 +534,7 @@ function PreviewRowView({
       ) : (
         <span className="text-mut">{shown.excludeReason}</span>
       )}
-      <small className={cn("block text-xs", override ? "font-bold text-ink" : "text-mut")}>{shown.reason}</small>
+      {!review && <small className={cn("block text-xs", override ? "font-bold text-ink" : "text-mut")}>{shown.reason}</small>}
     </>
   );
   return (
@@ -455,8 +547,8 @@ function PreviewRowView({
           aria-label={`${r.description} 반영`}
         />
       </TableCell>
-      <TableCell>
-        <Badge variant={review ? "signal" : STATUS_BADGE[r.status]}>{review ? "확인 필요" : IMPORT_LABEL[r.status]}</Badge>
+      <TableCell className="w-16">
+        <Badge variant={STATUS_BADGE[r.status]}>{IMPORT_LABEL[r.status]}</Badge>
       </TableCell>
       <TableCell className="num text-[13px]">
         {r.date.slice(5)} {r.time.slice(0, 5)}

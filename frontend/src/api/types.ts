@@ -277,3 +277,46 @@ export interface CategoryGroupTree {
   type: GroupType;
   categories: { id: string; name: string; nature: Nature }[];
 }
+
+// ---------- 실제 집계 API (/reports/*, 개인 가계부만 — 예산·정기 항목·메모는 해당 기능 때 추가) ----------
+
+export interface ReportKpi {
+  income: number;
+  saving: number;
+  fixed: number;
+  variable: number;
+  consumption: number;
+  balance: number;
+  kept: number;
+  /** 수입 중 정산 성격(더치페이 정산·분담금·계좌 환불) — 실수입·실제 부담 소비에서 뺀다 */
+  settlement: number;
+  realIncome: number;
+  realConsumption: number;
+  savingRate: number;
+  consumptionRate: number;
+}
+
+/** GET /reports/monthly?month=YYYY-MM */
+export interface ReportMonthly {
+  month: string;
+  kpi: { totals: ReportKpi; noSpendDays: number; goal: number; goalMet: boolean };
+  calendar: { date: string; variable: number; noSpend: boolean; future: boolean }[];
+  /** 소비 대분류별 지출(고정+변동)과 전월 같은 대분류 지출 */
+  groups: { name: string; spent: number; prevSpent: number }[];
+}
+
+/** GET /reports/yearly?year=YYYY */
+export interface ReportYearly {
+  year: number;
+  goal: number;
+  totals: ReportKpi;
+  headline: { avgConsumption: number; avgKept: number };
+  goalHit: { hit: number; of: number };
+  months: { month: number; hasData: boolean; income: number; saving: number; fixed: number; variable: number; kept: number }[];
+  table: { label: string; level: "head" | "sub" | "group"; values: Record<string, number>; total: number; avg: number }[];
+  /** 수입 소분류(출처)별 합계, 금액 큰 순 */
+  incomeSources: { label: string; amount: number; settlement: boolean }[];
+  topSubcategories: { label: string; amount: number }[];
+  byPaymentMethod: { label: string; amount: number }[];
+  projection: { monthsLeft: number; yearEnd: number; plus1y: number; plus3y: number; plus5y: number; goal1y: number };
+}

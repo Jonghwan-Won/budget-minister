@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ApiError, api } from "@/api/client";
 import type { LedgerItem, MonthList } from "@/api/types";
+import { useCategories } from "@/components/CategorySelect";
 import { MonthSelect } from "@/components/filters";
 import { KpiRow, NatureChip } from "@/components/kit";
 import { Button } from "@/components/ui/button";
@@ -11,35 +12,81 @@ import { EmptyState, LoadingState, Notice } from "@/components/ui/status";
 import { WEEKDAYS } from "@/lib/labels";
 import { man, won } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { TransactionDialog } from "./TransactionDialog";
 
-// SCR-30 내역 — 실제 데이터(내 개인 가계부). 필터·직접 입력·수정은 다음 단계(WBS 3.3)
+// SCR-30 내역 — 실제 데이터(내 개인 가계부). 직접 입력·수정·삭제, 엑셀 가져오기 결과도 여기서 본다.
+// 필터·모아보기·그룹 화면은 다음 단계(WBS 3.3·3.7-2)
+
 export function LedgerView() {
+  const groups = useCategories();
   const [months, setMonths] = useState<string[] | null>(null);
   const [month, setMonth] = useState<string>("");
   const [data, setData] = useState<MonthList | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [editing, setEditing] = useState<LedgerItem | "new" | null>(null);
+  const [paymentMethods, setPaymentMethods] = useState<string[]>([]);
 
-  useEffect(() => {
-    api
-      .get<string[]>("/transactions/months")
-      .then((ms) => {
-        setMonths(ms);
-        if (ms.length) setMonth(ms[0]);
-      })
-      .catch((e: unknown) => setError(e instanceof ApiError ? e.message : "불러오지 못했어요."));
+  /** 결제수단 자동완성 목록 — 저장하면 새로 쓴 결제수단이 생길 수 있어 다시 받는다 */
+  const loadPaymentMethods = useCallback(async () => {
+    try {
+      setPaymentMethods(await api.get<string[]>("/transactions/payment-methods"));
+    } catch {
+      setPaymentMethods([]);
+    }
+  }, []);
+
+  const loadMonths = useCallback(async (prefer?: string) => {
+    try {
+      const ms = await api.get<string[]>("/transactions/months");
+      setMonths(ms);
+      setMonth((cur) => (prefer && ms.includes(prefer) ? prefer : ms.includes(cur) ? cur : (ms[0] ?? "")));
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "불러오지 못했어요.");
+    }
+  }, []);
+
+  const loadMonth = useCallback(async (m: string) => {
+    if (!m) return setData(null);
+    try {
+      setData(await api.get<MonthList>(`/transactions?month=${m}`));
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "불러오지 못했어요.");
+    }
   }, []);
 
   useEffect(() => {
-    if (!month) return;
-    let alive = true;
-    api
-      .get<MonthList>(`/transactions?month=${month}`)
-      .then((d) => alive && setData(d))
-      .catch((e: unknown) => alive && setError(e instanceof ApiError ? e.message : "불러오지 못했어요."));
-    return () => {
-      alive = false;
-    };
-  }, [month]);
+    // 처음 한 번 달 목록을 받아 온다 (외부 데이터 동기화)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadMonths();
+    loadPaymentMethods();
+  }, [loadMonths, loadPaymentMethods]);
+
+  useEffect(() => {
+    // 고른 달이 바뀌면 그 달 내역을 받아 온다
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadMonth(month);
+  }, [month, loadMonth]);
+
+  async function onSaved(date: string, message: string) {
+    setEditing(null);
+    setNotice(message);
+    const ym = date.slice(0, 7);
+    await loadMonths(ym);
+    await loadMonth(ym);
+    loadPaymentMethods();
+  }
+
+  const dialog = editing !== null && (
+    <TransactionDialog
+      key={editing === "new" ? "new" : editing.id}
+      item={editing}
+      groups={groups}
+      paymentMethods={paymentMethods}
+      onClose={() => setEditing(null)}
+      onSaved={onSaved}
+    />
+  );
 
   if (error) {
     return (
@@ -48,19 +95,29 @@ export function LedgerView() {
       </div>
     );
   }
-  if (!months) return <div className="band"><LoadingState /></div>;
+  if (!months) {
+    return (
+      <div className="band">
+        <LoadingState />
+      </div>
+    );
+  }
   if (months.length === 0) {
     return (
       <div className="band">
         <EmptyState
           action={
-            <Button asChild>
-              <Link href="/import">엑셀 가져오기</Link>
-            </Button>
+            <div className="flex flex-wrap gap-3">
+              <Button onClick={() => setEditing("new")}>+ 직접 입력</Button>
+              <Button asChild variant="outline">
+                <Link href="/import">엑셀 가져오기</Link>
+              </Button>
+            </div>
           }
         >
-          아직 내역이 없어요. 뱅크샐러드에서 내보낸 엑셀을 가져와 보세요.
+          아직 내역이 없어요. 오늘 쓴 돈을 직접 입력하거나, 뱅크샐러드에서 내보낸 엑셀을 가져올 수 있어요.
         </EmptyState>
+        {dialog}
       </div>
     );
   }
@@ -69,9 +126,11 @@ export function LedgerView() {
   const days = groupByDay(data?.items ?? []);
   return (
     <div className="band">
-      <div className="mb-5 flex flex-wrap items-center gap-3">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <MonthSelect months={months} value={month} onChange={(m) => { setData(null); setMonth(m); }} />
+        <Button onClick={() => setEditing("new")}>+ 직접 입력</Button>
       </div>
+      {notice && <Notice className="mb-4">{notice}</Notice>}
       {s && (
         <KpiRow
           cols={5}
@@ -93,36 +152,46 @@ export function LedgerView() {
           <section key={date} className="mb-6">
             <h3 className="section-title">{dayLabel(date)}</h3>
             {items.map((t) => (
-              <Row key={t.id} t={t} />
+              <Row key={t.id} t={t} onOpen={() => setEditing(t)} />
             ))}
           </section>
         ))
       )}
+      {dialog}
     </div>
   );
 }
 
-function Row({ t }: { t: LedgerItem }) {
+function Row({ t, onOpen }: { t: LedgerItem; onOpen: () => void }) {
   const transfer = t.kind === "transfer";
   const sign = t.kind === "income" ? "+" : transfer ? "" : t.amount < 0 ? "+" : "−";
   return (
-    <div className={cn("grid grid-cols-[3.6em_minmax(0,1fr)_auto] items-center gap-2.5 border-b border-grey py-2", transfer && "text-mut")}>
-      <span className="num text-[13px] text-mut">{t.time.slice(0, 5)}</span>
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={`${t.description || "내용 없음"} 고치기`}
+      className={cn(
+        // 구분 칩·금액 칸 폭을 고정해 행마다 칩이 같은 자리에 오게 한다(금액은 천만 원대까지 한 줄).
+        // 좁은 화면에서는 내용 칸을 넓히려고 시각 칸을 뺀다
+        "grid min-h-11 w-full cursor-pointer grid-cols-[minmax(0,1fr)_3.6em_7.2em] sm:grid-cols-[3.6em_minmax(0,1fr)_3.6em_7.2em] items-center gap-2.5 border-b border-grey py-2 text-left hover:bg-soft focus-visible:outline-3 focus-visible:outline-ring",
+        transfer && "text-mut",
+      )}
+    >
+      <span className="num hidden text-[13px] text-mut sm:block">{t.time === "00:00:00" ? "" : t.time.slice(0, 5)}</span>
       <span>
         <b className="block truncate font-medium">{t.description || "(내용 없음)"}</b>
         <small className="text-xs text-mut">
           {t.category ? `${t.category.groupName} › ${t.category.name}` : t.excludeReason}
           {t.paymentMethod && ` · ${t.paymentMethod}`}
+          {t.source === "manual" && " · 직접 입력"}
         </small>
       </span>
-      <span className="flex items-center gap-2 text-right">
-        {t.nature && t.kind !== "income" && <NatureChip nature={t.nature} />}
-        <b className={cn("num", t.kind === "income" && "text-ink", t.kind === "expense" && t.nature === "variable" && "text-signal")}>
-          {sign}
-          {won(Math.abs(t.amount))}
-        </b>
-      </span>
-    </div>
+      <span className="flex justify-end">{t.nature && t.kind !== "income" && <NatureChip nature={t.nature} />}</span>
+      <b className={cn("num text-right", t.kind === "expense" && t.nature === "variable" && "text-signal")}>
+        {sign}
+        {won(Math.abs(t.amount))}
+      </b>
+    </button>
   );
 }
 

@@ -122,6 +122,8 @@ LEFT JOIN CATEGORY      B
 
 ### 데이터베이스
 - 스키마 변경은 **새 Flyway 파일**(`V{n}__설명.sql`)로만. 이미 적용된 마이그레이션 파일은 수정하지 않는다.
+- 테이블·컬럼을 추가하거나 뜻을 바꾸면 같은 마이그레이션에 **한국어 주석**(`COMMENT ON TABLE/COLUMN`)도 단다(V3 기준). `budget-minister-docs/schema.sql`도 같이 맞춘다.
+- 회원은 `app_user`, 로그인 수단은 `user_identity(provider, subject)`로 찾는다(V4). 같은 이메일이어도 다른 수단을 자동으로 합치지 않는다.
 - 마이그레이션은 추가 위주로 작성해 이전 버전 앱과 호환되게 한다(컬럼 삭제·이름 변경은 사용자와 상의).
 
 ### 프론트엔드
