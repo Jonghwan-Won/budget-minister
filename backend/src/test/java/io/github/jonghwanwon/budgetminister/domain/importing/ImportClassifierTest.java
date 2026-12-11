@@ -16,7 +16,7 @@ class ImportClassifierTest {
     private final RowMapper mapper = ImportFixtures.defaultMapper();
 
     private List<Judgement> classify(List<RawRow> rows, List<ExistingImport> existing) {
-        return ImportClassifier.classify(rows, rows.stream().map(mapper::map).toList(), existing);
+        return ImportClassifier.classify(rows, mapper.mapAll(rows), existing);
     }
 
     /** A를 숨김 포함 전부 반영한 뒤의 가져온 내역 */
@@ -31,10 +31,10 @@ class ImportClassifierTest {
     }
 
     @Test
-    @DisplayName("A 첫 파일: 신규 13 · 제외 3 (완전히 같은 메가커피 2행도 둘 다 신규)")
+    @DisplayName("A 첫 파일: 신규 14 · 제외 2 (짝 없는 들어온 이체 #4는 수입, 같은 메가커피 2행도 둘 다 신규)")
     void firstFile() {
         List<Judgement> js = classify(ImportFixtures.rows("import-a.json"), List.of());
-        assertThat(counts(js)).containsExactlyInAnyOrderEntriesOf(Map.of(ImportStatus.NEW, 13L, ImportStatus.EXCLUDED, 3L));
+        assertThat(counts(js)).containsExactlyInAnyOrderEntriesOf(Map.of(ImportStatus.NEW, 14L, ImportStatus.EXCLUDED, 2L));
     }
 
     @Test

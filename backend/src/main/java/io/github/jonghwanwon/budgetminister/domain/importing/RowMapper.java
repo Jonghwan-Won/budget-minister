@@ -2,10 +2,17 @@ package io.github.jonghwanwon.budgetminister.domain.importing;
 
 import io.github.jonghwanwon.budgetminister.domain.importing.BanksaladMapping.Target;
 import io.github.jonghwanwon.budgetminister.domain.ledger.CategoryRef;
+import io.github.jonghwanwon.budgetminister.domain.ledger.GroupType;
 import io.github.jonghwanwon.budgetminister.domain.ledger.Nature;
 import io.github.jonghwanwon.budgetminister.domain.ledger.Taxonomy;
 import io.github.jonghwanwon.budgetminister.domain.ledger.TxKind;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -18,6 +25,7 @@ public record RowMapper(Taxonomy taxonomy, List<Rule> rules, BanksaladMapping ma
 
     static final String TYPE_TRANSFER = "이체";
     static final String TYPE_INCOME = "수입";
+    public static final String OWN_TRANSFER = "내 계좌 간 이체";
 
     public MappedRow map(RawRow row) {
         long abs = Math.abs(row.raw());
@@ -31,17 +39,70 @@ public record RowMapper(Taxonomy taxonomy, List<Rule> rules, BanksaladMapping ma
         };
     }
 
+    /**
+     * 파일 전체를 mapRow 한 뒤 내 계좌 간 이체 짝을 찾는다.
+     * 이체 출금·입금이 같은 날·같은 금액·반대 부호로 한 쌍 있으면 내 계좌끼리 옮긴 돈으로 보고 집계에서 뺀다.
+     * 단 출금 쪽이 규칙·뱅샐 저축/투자/대출로 분류됐으면(적금 넣기 등) 출금은 그 분류대로 두고 입금 쪽만 뺀다.
+     * 후보가 여럿이면 시각 차이가 가장 작은 입금과 짝짓는다.
+     */
+    public List<MappedRow> mapAll(List<RawRow> rows) {
+        List<MappedRow> mapped = new ArrayList<>(rows.stream().map(this::map).toList());
+        Map<PairKey, List<Integer>> incoming = new HashMap<>();
+        for (int i = 0; i < rows.size(); i++) {
+            if (pairable(rows.get(i), mapped.get(i)) && rows.get(i).raw() > 0) {
+                incoming.computeIfAbsent(PairKey.of(rows.get(i)), k -> new ArrayList<>()).add(i);
+            }
+        }
+        for (int i = 0; i < rows.size(); i++) {
+            RawRow out = rows.get(i);
+            if (!pairable(out, mapped.get(i)) || out.raw() > 0) continue;
+            List<Integer> candidates = incoming.getOrDefault(PairKey.of(out), List.of());
+            Integer in = candidates.stream()
+                    .min(Comparator.comparingLong(j -> Math.abs(Duration.between(out.t(), rows.get(j).t()).toSeconds())))
+                    .orElse(null);
+            if (in == null) continue;
+            candidates.remove(in);
+            if (mapped.get(i).needsReview()) mapped.set(i, MappedRow.exclude(Math.abs(out.raw()), OWN_TRANSFER));
+            mapped.set(in, MappedRow.exclude(Math.abs(rows.get(in).raw()), OWN_TRANSFER));
+        }
+        return mapped;
+    }
+
+    /** 짝 후보: 이체이면서 카드대금·0원처럼 이미 빠진 행이 아닌 것 */
+    private static boolean pairable(RawRow row, MappedRow m) {
+        return TYPE_TRANSFER.equals(row.type()) && !m.excluded();
+    }
+
+    private record PairKey(LocalDate d, long abs) {
+        static PairKey of(RawRow r) {
+            return new PairKey(r.d(), Math.abs(r.raw()));
+        }
+    }
+
+    /**
+     * 이체 한 행. 카드대금은 이중 집계라 뺀다. 그 밖에는 돈이 실제로 나가고 들어온 것으로 본다:
+     * 출금은 규칙 → 뱅샐 저축/투자/대출 → 기타 지출(분류 필요), 입금은 수입 규칙 → 기타 수입(분류 필요).
+     * 내 계좌 간 이체는 mapAll이 짝을 찾아 뺀다.
+     */
     private MappedRow mapTransfer(RawRow row, long abs, Optional<Matched> rule) {
         String excluded = mapping.transferExcluded().get(row.cat());
         if (excluded != null) return MappedRow.exclude(abs, excluded);
-        boolean outgoing = row.raw() < 0;
-        if (outgoing && rule.isPresent()) return classified(TxKind.EXPENSE, rule.get().category(), rule.get().nature(), abs, rule.get().reason());
-        Target saving = outgoing ? mapping.transferOutgoing().get(row.cat()) : null;
+        if (row.raw() > 0) {
+            if (rule.isPresent() && rule.get().category().groupType() == GroupType.INCOME) {
+                return classified(TxKind.INCOME, rule.get().category(), Nature.INCOME, abs, rule.get().reason());
+            }
+            CategoryRef c = taxonomy.resolve(
+                    BanksaladMapping.INCOME_GROUP, mapping.incomeDefault(), BanksaladMapping.INCOME_GROUP, mapping.incomeDefault());
+            return classified(TxKind.INCOME, c, Nature.INCOME, abs, MappedRow.REASON_NEEDS_REVIEW);
+        }
+        if (rule.isPresent()) return classified(TxKind.EXPENSE, rule.get().category(), rule.get().nature(), abs, rule.get().reason());
+        Target saving = mapping.transferOutgoing().get(row.cat());
         if (saving != null) {
             CategoryRef c = resolve(saving);
             return classified(TxKind.EXPENSE, c, c.nature(), abs, "뱅샐 “" + row.cat() + "”");
         }
-        return MappedRow.exclude(abs, outgoing ? "나간 이체" : "들어온 이체");
+        CategoryRef c = resolve(mapping.fallback());
+        return classified(TxKind.EXPENSE, c, c.nature(), abs, MappedRow.REASON_NEEDS_REVIEW);
     }
 
     private MappedRow mapIncome(RawRow row, long abs) {

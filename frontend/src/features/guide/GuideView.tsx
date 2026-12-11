@@ -5,6 +5,7 @@ import { BarList, KpiRow, MemberBadge, Meter, NatureChip, SectionTitle, SharedMa
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Combobox } from "@/components/ui/combobox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { CheckField, Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -29,6 +30,14 @@ const COLORS = [
   ["--grey", "bg-grey", "얇은 구분선·수입"],
 ] as const;
 
+const GUIDE_GROUPS: [string, string[]][] = [
+  ["식비", ["시장/마트", "외식/배달", "간식", "커피숍"]],
+  ["주거비", ["관리비", "가스비", "전기세"]],
+  ["통신비", ["핸드폰", "인터넷", "구독서비스"]],
+  ["문화생활비", ["영화/관람", "OTT", "여행"]],
+];
+const GUIDE_CATEGORIES = GUIDE_GROUPS.flatMap(([g, cs]) => cs.map((c) => ({ value: `${g}/${c}`, label: `${g} › ${c}`, group: g })));
+
 function Spec({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
   return (
     <section className="mb-12">
@@ -48,6 +57,7 @@ export function GuideView() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [result, setResult] = useState("");
   const [name, setName] = useState("");
+  const [pick, setPick] = useState("");
 
   return (
     <div className="band">
@@ -119,6 +129,15 @@ export function GuideView() {
           <Field label="호칭" htmlFor="g-nick" error="같은 호칭이 이미 있어요.">
             <Input id="g-nick" defaultValue="철수" aria-invalid />
           </Field>
+          <Field label="검색 칸 (Combobox)" help="긴 목록용. 타이핑하면 걸러져요. 예: 커피, ㅋㅍ, 구ㄷ">
+            <Combobox
+              aria-label="분류"
+              value={pick}
+              onChange={setPick}
+              placeholder="분류 검색"
+              options={GUIDE_CATEGORIES}
+            />
+          </Field>
           <Field label="월">
             <Select defaultValue="2026-12">
               <SelectTrigger aria-label="월" className="w-full">
@@ -142,7 +161,7 @@ export function GuideView() {
         </div>
       </Spec>
 
-      <Spec title="고르기" note="값 하나 고르기 2–4개 = Segmented · 내용 전환 = Tabs · 5개 이상 = Select">
+      <Spec title="고르기" note="값 하나 고르기 2–4개 = Segmented · 5~20개 = Select · 긴 목록 = Combobox(초성 검색) · 내용 전환 = Tabs">
         <Segmented
           value={scope}
           onChange={setScope}

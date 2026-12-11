@@ -7,7 +7,8 @@ public enum ImportStatus {
     NEW(true, true),
     CHANGED(true, true),
     SUSPECT(true, true),
-    EXCLUDED(true, false),
+    /** 기본 체크: 내역에 이체(회색, 집계 제외)로 남긴다. 체크를 풀면 숨김 */
+    EXCLUDED(true, true),
     DUPLICATE(false, false);
 
     private final boolean selectable;

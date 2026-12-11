@@ -13,11 +13,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { CheckField, Field } from "@/components/ui/field";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { AS_TRANSFER, CategorySelect } from "@/components/CategorySelect";
 import { won } from "@/lib/money";
 
-/** "이체 (집계 제외)"를 고르면 이 값 */
-export const AS_TRANSFER = "__transfer";
+export { AS_TRANSFER };
 
 export interface ClassifyChoice {
   /** 소분류 id 또는 AS_TRANSFER */
@@ -50,7 +49,14 @@ export function ClassifyDialog({
 
   return (
     <Dialog open={row !== null} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-[440px]">
+      <DialogContent
+        className="sm:max-w-[440px]"
+        // 열자마자 분류 검색 목록이 펼쳐지지 않게 창 자체에 포커스
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          (e.currentTarget as HTMLElement | null)?.focus?.();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>분류 고치기</DialogTitle>
           {row && (
@@ -60,27 +66,7 @@ export function ClassifyDialog({
           )}
         </DialogHeader>
         <Field label="분류">
-          <Select value={value} onValueChange={setValue}>
-            <SelectTrigger aria-label="분류" className="w-full">
-              <SelectValue placeholder="분류를 고르세요" />
-            </SelectTrigger>
-            <SelectContent className="max-h-[60vh]">
-              {groups.map((g) => (
-                <SelectGroup key={g.id}>
-                  <SelectLabel>{g.name}</SelectLabel>
-                  {g.categories.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {g.name} › {c.name}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              ))}
-              <SelectGroup>
-                <SelectLabel>집계 제외</SelectLabel>
-                <SelectItem value={AS_TRANSFER}>이체 (집계 제외)</SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+          <CategorySelect groups={groups} value={value} onChange={setValue} allowTransfer />
         </Field>
         <CheckField>
           <Checkbox checked={canSaveRule && saveRule} disabled={!canSaveRule} onCheckedChange={(v) => setSaveRule(v === true)} />

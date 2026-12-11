@@ -155,7 +155,7 @@ public class ImportService {
     }
 
     @Transactional
-    public UndoResult undo(UUID batchId) {
+    public UndoResult undo(UUID batchId, boolean force) {
         UUID ledgerId = me.ledgerId();
         ImportMapper.BatchRow batch = imports.selectBatch(ledgerId, batchId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "가져오기 기록을 찾지 못했어요."));
@@ -164,6 +164,11 @@ public class ImportService {
         }
         if (imports.countLaterUpdates(ledgerId, batchId) > 0) {
             throw new ApiException(HttpStatus.CONFLICT, "LATER_BATCH_DEPENDS", "나중에 가져온 파일이 이 내역을 고쳤어요. 나중 것부터 되돌려 주세요.");
+        }
+        int edited = imports.countEditedAfter(ledgerId, batchId);
+        if (edited > 0 && !force) {
+            throw new ApiException(HttpStatus.CONFLICT, "EDITED_AFTER_IMPORT",
+                    "가져온 뒤에 고친 내역이 " + edited + "건 있어요. 되돌리면 그 수정도 사라져요.", Map.of("count", edited));
         }
         List<UUID> deleteIds = new ArrayList<>();
         int restored = 0;
@@ -194,7 +199,7 @@ public class ImportService {
                 .map(r -> new Rule(r.keyword(), MatchType.fromDb(r.matchType()), r.categoryId(), Nature.fromDb(r.nature())))
                 .toList();
         RowMapper mapper = new RowMapper(taxonomy, rules, seed.mapping());
-        List<MappedRow> mapped = rows.stream().map(mapper::map).toList();
+        List<MappedRow> mapped = mapper.mapAll(rows);
         List<ExistingImport> existing = imports.selectImported(ledgerId).stream()
                 .map(e -> new ExistingImport(e.id(), e.txDate(), e.txTime(), e.bkType(), e.bkCategory(), e.bkRawAmount(), e.paymentMethod(), e.description()))
                 .toList();

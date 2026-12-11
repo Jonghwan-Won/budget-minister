@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 엑셀 가져오기 (06_API_명세.md 2.8~2.10). 원본 파일은 받지 않고 브라우저가 읽은 행만 받는다 */
@@ -66,8 +67,9 @@ public class ImportController {
         return imports.batches();
     }
 
+    /** 가져온 뒤 고친 내역이 있으면 409 EDITED_AFTER_IMPORT — 확인 후 force=true로 다시 */
     @PostMapping("/{batchId}/undo")
-    public UndoResult undo(@PathVariable UUID batchId) {
-        return imports.undo(batchId);
+    public UndoResult undo(@PathVariable UUID batchId, @RequestParam(defaultValue = "false") boolean force) {
+        return imports.undo(batchId, force);
     }
 }
