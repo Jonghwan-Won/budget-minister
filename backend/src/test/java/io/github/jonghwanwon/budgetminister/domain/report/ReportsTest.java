@@ -68,9 +68,21 @@ class ReportsTest {
         List<ReportRow> prev = List.of(expense(DEC.minusMonths(1).atDay(3), Nature.VARIABLE, "의료비", 5, "병원", "카드", 30_000));
         Reports.Monthly m = Reports.monthly(DEC, fixtureS(), prev, DEC.atDay(31), 0);
         assertThat(m.groups()).containsExactly(
-                new Reports.GroupSpend("주거비", 2_500_000, 0),
-                new Reports.GroupSpend("식비", 1_200_000, 0),
-                new Reports.GroupSpend("의료비", 0, 30_000));
+                new Reports.GroupSpend("주거비", 2_500_000, 0, 2_500_000),
+                new Reports.GroupSpend("식비", 1_200_000, 0, 1_200_000),
+                new Reports.GroupSpend("의료비", 0, 30_000, -30_000));
+    }
+
+    @Test
+    @DisplayName("달력: 날마다 수입·지출(저축성+고정+변동, 환불 차감) 합계, 이체는 빠짐 / 수입 출처별 합계")
+    void calendarIncomeAndExpense() {
+        Reports.Monthly m = Reports.monthly(DEC, fixtureS(), List.of(), DEC.atDay(31), 0);
+        assertThat(m.calendar().get(0).income()).isEqualTo(8_000_000);
+        assertThat(m.calendar().get(1).expense()).isEqualTo(1_500_000); // 저축성
+        assertThat(m.calendar().get(2).expense()).isEqualTo(2_500_000); // 고정
+        assertThat(m.calendar().get(4).expense()).isEqualTo(-50_000); // 환불
+        assertThat(m.calendar().get(5).expense()).isZero(); // 이체
+        assertThat(m.incomeSources()).containsExactly(new Reports.IncomeSource("급여", 8_000_000, false));
     }
 
     @Test
@@ -92,12 +104,14 @@ class ReportsTest {
     }
 
     @Test
-    @DisplayName("결산표: 수입·저축성·소비성 다음 소비 대분류를 순서대로, 내역 있는 달만 열로")
+    @DisplayName("결산표: 수입·저축성(각 소분류 줄)·소비성 다음 소비 대분류를 순서대로, 내역 있는 달만 열로")
     void yearlyTable() {
         Reports.Yearly y = Reports.yearly(2026, fixtureS(), 0);
-        assertThat(y.table()).extracting(Reports.TableRow::label).containsExactly("수입", "급여", "저축성지출", "소비성지출", "주거비", "식비");
-        assertThat(y.table().get(3).values()).containsOnlyKeys(12);
-        assertThat(y.table().get(3).total()).isEqualTo(3_700_000);
+        assertThat(y.table()).extracting(Reports.TableRow::label)
+                .containsExactly("수입", "급여", "저축성지출", "예/적금", "소비성지출", "주거비", "식비");
+        assertThat(y.table().get(3).level()).isEqualTo("sub");
+        assertThat(y.table().get(4).values()).containsOnlyKeys(12);
+        assertThat(y.table().get(4).total()).isEqualTo(3_700_000);
         assertThat(y.avgConsumption()).isEqualTo(3_700_000);
     }
 
@@ -125,8 +139,26 @@ class ReportsTest {
         assertThat(y.incomeSources()).containsExactly(
                 new Reports.IncomeSource("급여", 4_000_000, false), new Reports.IncomeSource("정산·분담", 1_000_000, true));
         assertThat(y.table()).extracting(Reports.TableRow::label)
-                .containsExactly("수입", "급여", "정산·분담 (정산)", "저축성지출", "소비성지출", "주거비");
+                .containsExactly("수입", "급여", "정산·분담 (정산)", "저축성지출", "예/적금", "소비성지출", "주거비");
         assertThat(y.avgConsumption()).isEqualTo(1_000_000);
+    }
+
+    @Test
+    @DisplayName("결산표 저축성 소분류 줄: 금액 큰 순, 달마다 그 소분류 합계")
+    void yearlySavingSubRows() {
+        List<ReportRow> rows = List.of(
+                income(DEC.atDay(25), 3_000_000),
+                expense(DEC.minusMonths(1).atDay(7), Nature.SAVING, "저축성지출", 1, "주택청약", "KB", 20_000),
+                expense(DEC.minusMonths(1).atDay(9), Nature.SAVING, "저축성지출", 1, "예/적금", "KB", 500_000),
+                expense(DEC.atDay(7), Nature.SAVING, "저축성지출", 1, "주택청약", "KB", 20_000),
+                expense(DEC.atDay(9), Nature.SAVING, "저축성지출", 1, "예/적금", "KB", 500_000));
+        Reports.Yearly y = Reports.yearly(2026, rows, 0);
+
+        assertThat(y.table()).extracting(Reports.TableRow::label)
+                .containsExactly("수입", "급여", "저축성지출", "예/적금", "주택청약", "소비성지출");
+        assertThat(y.table().get(2).total()).isEqualTo(1_040_000);
+        assertThat(y.table().get(3).values()).containsEntry(11, 500_000L).containsEntry(12, 500_000L);
+        assertThat(y.table().get(4).total()).isEqualTo(40_000);
     }
 
     @Test

@@ -78,10 +78,19 @@ public class LedgerController {
         return commands.create(req.toInput());
     }
 
+    /**
+     * @param applyTo this(기본) · all(같은 내용 전체) · from(이 내역 날짜부터) — 같은 내용 내역의 분류·구분도 함께 바꿀 범위
+     */
     @PatchMapping("/transactions/{id}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void update(@PathVariable UUID id, @Valid @RequestBody TxRequest req) {
-        commands.update(id, req.toInput());
+    public TransactionCommandService.Updated update(
+            @PathVariable UUID id, @Valid @RequestBody TxRequest req, @RequestParam(defaultValue = "this") String applyTo) {
+        TransactionCommandService.ApplyTo scope = switch (applyTo) {
+            case "this" -> TransactionCommandService.ApplyTo.THIS;
+            case "all" -> TransactionCommandService.ApplyTo.ALL;
+            case "from" -> TransactionCommandService.ApplyTo.FROM_THIS;
+            default -> throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "applyTo는 this · all · from 중 하나예요.");
+        };
+        return commands.update(id, req.toInput(), scope);
     }
 
     @DeleteMapping("/transactions/{id}")

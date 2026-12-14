@@ -35,6 +35,14 @@ public interface TransactionMapper {
 
     int updateTx(@Param("ledgerId") UUID ledgerId, @Param("userId") UUID userId, @Param("t") TxWrite tx);
 
+    /**
+     * 같은 내용(description 완전 일치)의 다른 내역도 t와 같은 분류·구분으로 바꾼다. 숨김과 계좌 간 이체 짝은 건드리지 않는다.
+     *
+     * @param from null이면 기간 제한 없음, 있으면 그 날짜 이후(포함)만
+     */
+    int updateSameDescription(
+            @Param("ledgerId") UUID ledgerId, @Param("userId") UUID userId, @Param("t") TxWrite tx, @Param("from") LocalDate from);
+
     int deleteTx(@Param("ledgerId") UUID ledgerId, @Param("id") UUID id);
 
     /** 가져온 내역 삭제 = 숨김(다음 가져오기에서 중복으로 걸러지게 뱅샐 원본은 남긴다) */

@@ -57,11 +57,26 @@ public class TransactionCommandService {
         return new Created(id);
     }
 
+    /** 수정 범위: 이 내역만 / 같은 내용 전체 / 이 내역 날짜부터(포함) 같은 내용 */
+    public enum ApplyTo { THIS, ALL, FROM_THIS }
+
+    /** @param alsoUpdated 이 내역 말고 함께 바꾼 내역 수 */
+    public record Updated(int alsoUpdated) {}
+
+    /**
+     * 내역 하나를 고치고, applyTo가 ALL·FROM_THIS면 내용이 똑같은 다른 내역의 분류·구분(이체 포함)도 같게 바꾼다.
+     * 날짜·금액·메모 등 다른 칸은 이 내역만 바뀐다. 한 트랜잭션.
+     */
     @Transactional
-    public void update(UUID id, Input in) {
+    public Updated update(UUID id, Input in, ApplyTo applyTo) {
         own(id);
         if (in.amount() == 0) throw invalid("금액을 입력해 주세요.");
-        transactions.updateTx(me.ledgerId(), me.userId(), toWrite(id, in));
+        TxWrite w = toWrite(id, in);
+        transactions.updateTx(me.ledgerId(), me.userId(), w);
+        if (applyTo == null || applyTo == ApplyTo.THIS) return new Updated(0);
+        if (w.description().isEmpty()) throw invalid("내용이 비어 있으면 같은 내용 내역을 찾을 수 없어요.");
+        LocalDate from = applyTo == ApplyTo.FROM_THIS ? w.txDate() : null;
+        return new Updated(transactions.updateSameDescription(me.ledgerId(), me.userId(), w, from));
     }
 
     /** 직접 입력한 내역은 지우고, 가져온 내역은 숨긴다(다시 가져와도 새 내역으로 안 잡히게) */
