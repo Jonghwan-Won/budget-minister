@@ -128,6 +128,31 @@ LEFT JOIN CATEGORY_GROUP  C
       AND A.id = #{t.id}
     </update>
 
+    <update id="updateSameDescription">
+   UPDATE TRANSACTIONS  A
+      SET kind            = CAST(#{t.kind} AS tx_kind)
+        , nature          = CAST(#{t.nature} AS nature)
+        , category_id     = #{t.categoryId}
+        , exclude_reason  = #{t.excludeReason}
+        , updated_by      = #{userId}
+        , updated_at      = now()
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.id &lt;&gt; #{t.id}
+      AND A.description = #{t.description}
+      AND A.kind &lt;&gt; 'hidden'
+      AND A.paired_tx_id IS NULL
+      AND NOT EXISTS (
+             SELECT 1
+               FROM TRANSACTIONS  B
+              WHERE 1=1
+                AND B.paired_tx_id = A.id
+          )
+    <if test="from != null">
+      AND A.tx_date &gt;= #{from}
+    </if>
+    </update>
+
     <delete id="deleteTx">
    DELETE
      FROM TRANSACTIONS  A

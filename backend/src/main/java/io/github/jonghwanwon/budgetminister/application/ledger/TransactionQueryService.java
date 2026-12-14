@@ -1,9 +1,10 @@
 package io.github.jonghwanwon.budgetminister.application.ledger;
 
 import io.github.jonghwanwon.budgetminister.application.CurrentUser;
+import io.github.jonghwanwon.budgetminister.application.report.ReportService;
 import io.github.jonghwanwon.budgetminister.domain.report.Kpi;
+import io.github.jonghwanwon.budgetminister.domain.report.Reports;
 import io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.TransactionMapper;
-import io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.TransactionMapper.MonthSummaryRow;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.YearMonth;
@@ -24,15 +25,20 @@ public class TransactionQueryService {
             String excludeReason, String description, long amount, long discount, String paymentMethod, String memo,
             String source) {}
 
-    public record Summary(long income, long consumption, long saving, long fixed, long variable) {}
+    /** 내역 화면 위 요약. 월간 요약과 같은 값(정산 포함)과 수입 출처별 합계 */
+    public record Summary(
+            long income, long consumption, long saving, long fixed, long variable, long balance, long kept,
+            long settlement, long realIncome, long realConsumption, List<Reports.IncomeSource> incomeSources) {}
 
     public record MonthList(Summary summary, List<Item> items) {}
 
     private final TransactionMapper transactions;
+    private final ReportService reports;
     private final CurrentUser me;
 
-    public TransactionQueryService(TransactionMapper transactions, CurrentUser me) {
+    public TransactionQueryService(TransactionMapper transactions, ReportService reports, CurrentUser me) {
         this.transactions = transactions;
+        this.reports = reports;
         this.me = me;
     }
 
@@ -41,8 +47,8 @@ public class TransactionQueryService {
         UUID ledgerId = me.ledgerId();
         LocalDate from = month.atDay(1);
         LocalDate to = month.plusMonths(1).atDay(1);
-        MonthSummaryRow s = transactions.selectSummary(ledgerId, from, to);
-        Kpi kpi = new Kpi(s.income(), s.saving(), s.fixed(), s.variable());
+        Reports.Summary s = reports.summary(month);
+        Kpi kpi = s.kpi();
         List<Item> items = transactions.selectList(ledgerId, from, to).stream()
                 .map(r -> new Item(
                         r.id(), true, r.txDate(), r.txTime(), r.kind(), r.nature(),
@@ -50,7 +56,9 @@ public class TransactionQueryService {
                         r.excludeReason(), r.description(), r.amount(), r.discount(), r.paymentMethod(),
                         r.memo() == null ? "" : r.memo(), r.source()))
                 .toList();
-        return new MonthList(new Summary(kpi.income(), kpi.consumption(), kpi.saving(), kpi.fixed(), kpi.variable()), items);
+        return new MonthList(new Summary(
+                kpi.income(), kpi.consumption(), kpi.saving(), kpi.fixed(), kpi.variable(), kpi.balance(), kpi.kept(),
+                kpi.settlement(), kpi.realIncome(), kpi.realConsumption(), s.incomeSources()), items);
     }
 
     /** 결제수단 자동완성 목록. 아직 아무것도 없어도 "현금"은 항상 넣는다 */

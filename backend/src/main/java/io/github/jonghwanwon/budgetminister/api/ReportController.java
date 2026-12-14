@@ -30,7 +30,9 @@ public class ReportController {
 
     public record MonthlyKpi(KpiView totals, int noSpendDays, long goal, boolean goalMet) {}
 
-    public record MonthlyView(String month, MonthlyKpi kpi, List<Reports.Day> calendar, List<Reports.GroupSpend> groups) {}
+    public record MonthlyView(
+            String month, MonthlyKpi kpi, List<Reports.IncomeSource> incomeSources, List<Reports.Day> calendar,
+            List<Reports.GroupSpend> groups) {}
 
     public record Headline(long avgConsumption, long avgKept) {}
 
@@ -58,7 +60,7 @@ public class ReportController {
         Reports.Monthly m = reports.monthly(ym);
         return new MonthlyView(
                 m.month().toString(), new MonthlyKpi(KpiView.of(m.kpi()), m.noSpendDays(), m.goal(), m.goalMet()),
-                m.calendar(), m.groups());
+                m.incomeSources(), m.calendar(), m.groups());
     }
 
     @GetMapping("/yearly")

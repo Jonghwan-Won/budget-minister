@@ -29,12 +29,26 @@ public final class Reports {
 
     // ---------------------------------------------------------------- 월간
 
-    public record Day(LocalDate date, long variable, boolean noSpend, boolean future) {}
+    /**
+     * @param income   그날 수입 합계
+     * @param expense  그날 지출 합계(저축성 + 고정 + 변동, 환불은 음수라 차감됨)
+     * @param variable 그날 변동지출(무지출 판정 기준)
+     */
+    public record Day(LocalDate date, long income, long expense, long variable, boolean noSpend, boolean future) {}
 
-    /** 소비 대분류별 지출(고정+변동)과 전월 같은 대분류 지출 */
-    public record GroupSpend(String name, long spent, long prevSpent) {}
+    /** 소비 대분류별 지출(고정+변동)과 전월 같은 대분류 지출. diff = spent − prevSpent */
+    public record GroupSpend(String name, long spent, long prevSpent, long diff) {}
 
-    public record Monthly(YearMonth month, Kpi kpi, long goal, int noSpendDays, List<Day> calendar, List<GroupSpend> groups) {
+    /** 한 기간 요약: KPI와 수입 소분류(출처)별 합계 */
+    public record Summary(Kpi kpi, List<IncomeSource> incomeSources) {}
+
+    public static Summary summary(List<ReportRow> rows) {
+        return new Summary(ReportRow.kpiOf(rows), incomeSources(rows));
+    }
+
+    public record Monthly(
+            YearMonth month, Kpi kpi, List<IncomeSource> incomeSources, long goal, int noSpendDays, List<Day> calendar,
+            List<GroupSpend> groups) {
 
         public boolean goalMet() {
             return kpi.kept() >= goal;
@@ -48,6 +62,8 @@ public final class Reports {
      */
     public static Monthly monthly(YearMonth month, List<ReportRow> rows, List<ReportRow> prevRows, LocalDate cutoff, long goal) {
         Map<LocalDate, Long> variableByDay = sumBy(rows, r -> r.nature() == Nature.VARIABLE, ReportRow::date);
+        Map<LocalDate, Long> incomeByDay = sumBy(rows, ReportRow::income, ReportRow::date);
+        Map<LocalDate, Long> expenseByDay = sumBy(rows, r -> r.kind() == TxKind.EXPENSE, ReportRow::date);
         List<Day> calendar = new ArrayList<>();
         int noSpend = 0;
         for (int d = 1; d <= month.lengthOfMonth(); d++) {
@@ -56,7 +72,7 @@ public final class Reports {
             boolean future = date.isAfter(cutoff);
             boolean ok = !future && variable <= 0;
             if (ok) noSpend++;
-            calendar.add(new Day(date, variable, ok, future));
+            calendar.add(new Day(date, incomeByDay.getOrDefault(date, 0L), expenseByDay.getOrDefault(date, 0L), variable, ok, future));
         }
 
         Predicate<ReportRow> spending = r -> r.kind() == TxKind.EXPENSE && r.groupType() == GroupType.CONSUMPTION;
@@ -65,12 +81,16 @@ public final class Reports {
         Set<String> names = new HashSet<>(spent.keySet());
         names.addAll(prev.keySet());
         List<GroupSpend> groups = names.stream()
-                .map(n -> new GroupSpend(n, spent.getOrDefault(n, 0L), prev.getOrDefault(n, 0L)))
+                .map(n -> {
+                    long s = spent.getOrDefault(n, 0L);
+                    long p = prev.getOrDefault(n, 0L);
+                    return new GroupSpend(n, s, p, s - p);
+                })
                 .filter(g -> g.spent() != 0 || g.prevSpent() != 0)
                 .sorted(Comparator.comparingLong(GroupSpend::spent).reversed().thenComparing(GroupSpend::name))
                 .toList();
 
-        return new Monthly(month, ReportRow.kpiOf(rows), goal, noSpend, calendar, groups);
+        return new Monthly(month, ReportRow.kpiOf(rows), incomeSources(rows), goal, noSpend, calendar, groups);
     }
 
     // ---------------------------------------------------------------- 연간
@@ -117,6 +137,10 @@ public final class Reports {
             table.add(row(s.settlement() ? name + " (정산)" : name, "sub", rows, cols, r -> r.income() && name.equals(r.categoryName())));
         }
         table.add(row("저축성지출", "head", rows, cols, r -> r.nature() == Nature.SAVING));
+        // 저축성 아래에도 소분류(주택청약·예/적금 …)별 줄. 금액 큰 순
+        top(sumBy(rows, r -> r.nature() == Nature.SAVING, Reports::savingLabel), Integer.MAX_VALUE).stream()
+                .map(l -> row(l.label(), "sub", rows, cols, r -> r.nature() == Nature.SAVING && l.label().equals(savingLabel(r))))
+                .forEach(table::add);
         table.add(row("소비성지출", "head", rows, cols, ReportRow::consumption));
         Map<String, Integer> groupOrder = new HashMap<>();
         for (ReportRow r : rows) {
@@ -190,6 +214,10 @@ public final class Reports {
             if (f.test(r)) map.merge(key.apply(r), r.amount(), Long::sum);
         }
         return map;
+    }
+
+    private static String savingLabel(ReportRow r) {
+        return blankTo(r.categoryName(), "(분류 없음)");
     }
 
     private static String blankTo(String s, String fallback) {

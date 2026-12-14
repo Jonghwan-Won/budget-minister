@@ -19,6 +19,8 @@
 | `--red` | `text-signal` `bg-signal` `border-signal` | 변동지출·초과·포커스·강조 |
 | `--fix` | `bg-fixed` `border-fixed` | 고정지출 |
 | `--grey` | `border-grey` `text-grey` | 얇은 구분선·수입 |
+| `--ok` | `text-ok` | 완료 표시(토스트 체크 아이콘)에만. 검정 토스트 위에 쓰므로 라이트는 밝은 초록, 다크는 진한 초록 |
+| `--blue` | `text-blue` | 들어온 돈(달력 입금)·전월보다 덜 쓴 지출(▼)에만. 더 쓴 지출(▲)은 `text-signal` |
 
 - 컴포넌트에 **hex·rgb·Tailwind 기본 색(`text-red-500`, `bg-gray-100` …)을 쓰지 않는다.** 새 색이 필요하면 토큰부터 추가한다.
 - 다크 모드는 토큰이 바꾼다. 컴포넌트에 `dark:` 색을 따로 쓰지 않는다.
@@ -62,9 +64,10 @@ src/features/<화면>/    화면 전용 코드. 다른 화면에서 쓰게 되�
 | `Button` | 동작 실행 | `default`(주 버튼, 검정 채움 — 화면/영역에 하나) · `outline`(보조) · `ghost` · `destructive`(삭제·되돌리기) · `link` / `sm`·`default`(44px) · `lg`(52px) · `icon`(44×44) |
 | `Button asChild` + `Link` | 화면 이동을 버튼 모양으로 | 이동은 반드시 `next/link` (`<button onClick={router.push}>` 금지) |
 | `ConfirmDialog` | 되돌리기 어려운 동작 전 확인 | `destructive`면 빨간 확인 버튼. 바깥 클릭으로 닫히지 않음 |
-| `Dialog` | 상세 보기·편집 같은 큰 내용 | 닫기 버튼 44×44 |
+| `Dialog` | 상세 보기·편집 같은 큰 내용 | 닫기 버튼 44×44. 내용이 길어질 수 있으면 제목·아래 버튼은 고정하고 가운데만 스크롤: `DialogContent`에 `max-h-[85dvh] grid-rows-[auto_minmax(0,1fr)_auto]`, 가운데 칸에 `-mx-6 overflow-y-auto px-6`. 좌우로 넘기는 상세 팝업은 내용 양과 상관없이 높이를 고정(`h-[min(80dvh,640px)]`)해 넘겨도 위치가 그대로이게 한다. 입력 칸이 많은 편집 창(내역 고치기)은 제목만 고정하고 버튼은 입력 칸 아래에 둬 함께 스크롤(`grid-rows-[auto_minmax(0,1fr)]`) |
 
-- 브라우저 `confirm()`/`alert()`/`prompt()`는 쓰지 않는다. 자동으로 사라지는 토스트도 쓰지 않는다 — 결과는 화면 안 `Notice`로.
+- 브라우저 `confirm()`/`alert()`/`prompt()`는 쓰지 않는다.
+- 끝난 동작의 짧은 결과(저장·수정·삭제 "고쳤어요.")는 `useToast()` 토스트로 — 화면 아래 가운데, 3초 뒤 사라짐. 오류·주의, 링크·버튼이 필요한 결과, 계속 보여야 하는 안내(가져오기 반영 결과 등)는 화면 안 `Notice`로.
 
 ### 입력
 | 부품 | 언제 |
@@ -75,7 +78,7 @@ src/features/<화면>/    화면 전용 코드. 다른 화면에서 쓰게 되�
 | `Select` | 5~20개 정도 중 하나(월, 거르기) |
 | `Combobox` | 20개가 넘는 긴 목록, 또는 목록에 없는 값도 새로 넣어야 할 때(`allowCustom`, 예: 결제수단). 글자·초성(ㅅㅂ → 식비)으로 걸러 고른다. 새로 입력 글자 수는 `maxLength`로 서버 검증과 같게 막는다 |
 | `CategorySelect` | 분류 고르기는 항상 이것: **대분류 ▸ 소분류 Select 두 칸**(소분류는 대분류에 연동, 소분류가 하나면 자동 선택). `allowTransfer`면 대분류 끝에 "이체 (집계 제외)" |
-| `Segmented` | 2–4개 중 하나(가계부 전환, 보기 방식). 앞 칸을 먼저 골라야 할 때는 숨기지 말고 `disabled`로 자리를 지킨다(아래 칸이 움직이지 않게) |
+| `Segmented` | 2–4개 중 하나(가계부 전환, 보기 방식). 앞 칸을 먼저 골라야 할 때는 숨기지 말고 `disabled`로 자리를 지킨다(아래 칸이 움직이지 않게). 폼 안에서 다른 칸과 줄을 맞출 때는 `fill`(칸 너비 꽉 채움, 버튼 같은 너비) |
 | `Checkbox` + `CheckField` | 켜기/끄기. 글자까지 눌리도록 항상 `CheckField`로 감싼다 |
 | `Tabs` | 같은 화면 안에서 내용 묶음 전환 (화면 이동 탭은 `TopTabs`, 같은 모양) |
 
@@ -84,6 +87,9 @@ src/features/<화면>/    화면 전용 코드. 다른 화면에서 쓰게 되�
 |---|---|
 | `Badge` | 짧은 상태 표시. `solid`·`outline`·`signal`·`fixed`·`muted`. 누르는 용도 아님 |
 | `NatureChip` · `MemberBadge` · `SharedMark` | 구분·사람·공유 표시 (Badge 기반) |
+| `KpiSummary` | 한 달 요약(월간·내역 위). 큰 숫자 셋 수입 / 지출(고정 + 변동) / 모은 돈(저축성 + 잔액)과 그 아래 구성(수입은 출처별) |
+| `DayAmounts` · `CalendarLegend` | 달력 칸 금액(+입금 파랑 / −지출, 변동 있는 날 빨강, 1만 원 미만은 원 단위)과 그 범례. 월간 지출 달력·내역 달력 공용 |
+| `DiffAmount` | 지출의 전월 대비 차이. 더 씀 ▲ `text-signal`, 덜 씀 ▼ `text-blue`, 같으면 "같음". 표 칸은 화살표+금액, 문장 안에서는 `words`("65,932 더 씀") |
 | `KpiRow` · `BarList` · `Meter` | 요약 숫자·막대 |
 | `Table` | 목록 표. 숫자 열은 `num text-right` |
 | `SectionTitle` | 섹션 제목 |
@@ -94,6 +100,7 @@ src/features/<화면>/    화면 전용 코드. 다른 화면에서 쓰게 되�
 | `EmptyState` | 보여 줄 것이 없을 때. 다음 행동이 있으면 `action`에 버튼 |
 | `LoadingState` | 불러오는 중(글자만, 돌아가는 아이콘 없음) |
 | `Notice` | 화면 위 안내 띠. `tone="signal"`은 주의(미분류 등) |
+| `useToast()` | 끝난 동작의 결과 한 줄. 검정 바탕 + 초록 체크(`text-ok`), 3초 뒤 사라지고 누르면 바로 닫힘. `ToastProvider`는 루트 레이아웃에 있다 |
 
 ## 7. 접근성
 - 아이콘만 있는 버튼은 `aria-label` 필수.

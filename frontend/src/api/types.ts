@@ -217,7 +217,19 @@ export interface LedgerItem {
 }
 
 export interface MonthList {
-  summary: { income: number; consumption: number; saving: number; fixed: number; variable: number };
+  summary: {
+    income: number;
+    consumption: number;
+    saving: number;
+    fixed: number;
+    variable: number;
+    balance: number;
+    kept: number;
+    settlement: number;
+    realIncome: number;
+    realConsumption: number;
+    incomeSources: IncomeSource[];
+  };
   items: LedgerItem[];
 }
 
@@ -296,13 +308,23 @@ export interface ReportKpi {
   consumptionRate: number;
 }
 
+/** 수입 소분류(출처)별 합계. settlement = 정산 성격(실수입에서 뺌) */
+export interface IncomeSource {
+  label: string;
+  amount: number;
+  settlement: boolean;
+}
+
 /** GET /reports/monthly?month=YYYY-MM */
 export interface ReportMonthly {
   month: string;
   kpi: { totals: ReportKpi; noSpendDays: number; goal: number; goalMet: boolean };
-  calendar: { date: string; variable: number; noSpend: boolean; future: boolean }[];
-  /** 소비 대분류별 지출(고정+변동)과 전월 같은 대분류 지출 */
-  groups: { name: string; spent: number; prevSpent: number }[];
+  /** 수입 소분류(출처)별 합계, 큰 순 */
+  incomeSources: IncomeSource[];
+  /** income = 그날 수입, expense = 그날 지출(저축성+고정+변동), variable = 무지출 판정용 변동지출 */
+  calendar: { date: string; income: number; expense: number; variable: number; noSpend: boolean; future: boolean }[];
+  /** 소비 대분류별 지출(고정+변동)과 전월 같은 대분류 지출, diff = spent − prevSpent */
+  groups: { name: string; spent: number; prevSpent: number; diff: number }[];
 }
 
 /** GET /reports/yearly?year=YYYY */
@@ -315,7 +337,7 @@ export interface ReportYearly {
   months: { month: number; hasData: boolean; income: number; saving: number; fixed: number; variable: number; kept: number }[];
   table: { label: string; level: "head" | "sub" | "group"; values: Record<string, number>; total: number; avg: number }[];
   /** 수입 소분류(출처)별 합계, 금액 큰 순 */
-  incomeSources: { label: string; amount: number; settlement: boolean }[];
+  incomeSources: IncomeSource[];
   topSubcategories: { label: string; amount: number }[];
   byPaymentMethod: { label: string; amount: number }[];
   projection: { monthsLeft: number; yearEnd: number; plus1y: number; plus3y: number; plus5y: number; goal1y: number };

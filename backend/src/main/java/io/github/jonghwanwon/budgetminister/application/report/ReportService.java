@@ -40,6 +40,12 @@ public class ReportService {
                 rows(ledgerId, month.minusMonths(1).atDay(1), month.atDay(1)), cutoff, reports.selectGoal(ledgerId));
     }
 
+    /** 한 달 요약(내역 화면 위) — 월간과 같은 재료·계산 */
+    @Transactional(readOnly = true)
+    public Reports.Summary summary(YearMonth month) {
+        return Reports.summary(rows(me.ledgerId(), month.atDay(1), month.plusMonths(1).atDay(1)));
+    }
+
     @Transactional(readOnly = true)
     public Reports.Yearly yearly(int year) {
         UUID ledgerId = me.ledgerId();

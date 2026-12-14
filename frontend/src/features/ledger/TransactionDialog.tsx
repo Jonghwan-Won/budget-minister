@@ -15,7 +15,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Field } from "@/components/ui/field";
+import { Checkbox } from "@/components/ui/checkbox";
+import { CheckField, Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { Notice } from "@/components/ui/status";
@@ -31,6 +32,13 @@ const EXPENSE_NATURES = [
   ["fixed", "고정"],
   ["saving", "저축성"],
 ] as const satisfies readonly (readonly [Nature, string])[];
+
+type ApplyTo = "this" | "all" | "from";
+const APPLY_TO = [
+  ["this", "이 내역만"],
+  ["all", "전체"],
+  ["from", "이 날짜부터"],
+] as const satisfies readonly (readonly [ApplyTo, string])[];
 
 const today = () => {
   const d = new Date();
@@ -87,6 +95,12 @@ export function TransactionDialog({
   /** 고른 소분류가 수입이면 구분 고르기를 숨긴다 */
   const picked = findCategory(groups, category);
   const refund = editing !== null && editing.kind === "expense" && editing.amount < 0;
+  // 가져온 내역을 고칠 때 "다음에도 이 내용은 이 분류로" — 내용 전체를 키워드로 규칙 저장(05장 7절과 같은 규칙). 기본은 꺼 둔다
+  const [saveRule, setSaveRule] = useState(false);
+  const canSaveRule = editing?.source === "import" && !!description.trim() && !!category && category !== AS_TRANSFER;
+  // 같은 내용(완전 일치)의 다른 내역도 분류·구분을 같이 바꿀 범위. 날짜·금액·메모는 이 내역만 바뀐다
+  const [applyTo, setApplyTo] = useState<ApplyTo>("this");
+  const canApplyToSame = editing !== null && !!description.trim();
 
   async function save() {
     const value = Number(digits(amount));
@@ -118,9 +132,26 @@ export function TransactionDialog({
       memo,
     };
     try {
-      if (editing) await api.patch(`/transactions/${editing.id}`, body);
-      else await api.post("/transactions", body);
-      onSaved(date, editing ? "고쳤어요." : "추가했어요.");
+      if (!editing) {
+        await api.post("/transactions", body);
+        onSaved(date, "추가했어요.");
+        return;
+      }
+      const scope = canApplyToSame ? applyTo : "this";
+      const res = await api.patch<{ alsoUpdated: number }>(`/transactions/${editing.id}?applyTo=${scope}`, body);
+      const also = res?.alsoUpdated ? ` 같은 내용 ${res.alsoUpdated}건도 바꿨어요.` : scope !== "this" ? " 같은 내용의 다른 내역은 없었어요." : "";
+      // 규칙은 내역 저장 뒤에 — 내역은 저장됐는데 규칙만 실패하면 그 사실만 알린다
+      if (canSaveRule && saveRule) {
+        try {
+          await api.post("/rules", { keyword: description.trim(), categoryId: category, nature: body.nature });
+        } catch {
+          onSaved(date, `고쳤어요.${also} 규칙은 저장하지 못했어요.`);
+          return;
+        }
+        onSaved(date, `고쳤어요.${also} 다음 가져오기부터 이 분류로 들어가요.`);
+        return;
+      }
+      onSaved(date, `고쳤어요.${also}`);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "저장하지 못했어요.");
     } finally {
@@ -145,7 +176,8 @@ export function TransactionDialog({
     <Dialog open={item !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
         ref={contentRef}
-        className="max-h-[92vh] overflow-y-auto sm:max-w-[480px]"
+        // 제목만 고정, 입력 칸과 아래 버튼은 함께 스크롤
+        className="max-h-[92dvh] grid-rows-[auto_minmax(0,1fr)] sm:max-w-[480px]"
         // 열릴 때 첫 칸(날짜)에 커서를 두지 않고 창 자체에 포커스 — Tab으로 칸을 순서대로 이동
         onOpenAutoFocus={(e) => {
           e.preventDefault();
@@ -158,7 +190,7 @@ export function TransactionDialog({
             {editing ? (editing.source === "import" ? "엑셀에서 가져온 내역이에요." : "직접 입력한 내역이에요.") : "내 가계부에 바로 저장돼요."}
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4">
+        <div className="-mx-6 grid content-start gap-4 overflow-y-auto px-6 py-1">
           <div className="grid grid-cols-2 gap-3">
             <Field label="날짜" htmlFor={FIELD_IDS.date} required error={fieldErrors.date}>
               <Input
@@ -209,12 +241,13 @@ export function TransactionDialog({
             />
           </Field>
           {/* 구분 칸은 항상 자리를 차지한다(분류를 고르기 전엔 흐리게) — 분류를 고를 때 아래 칸이 움직이지 않게 */}
-          <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-3">
+          <div className="grid grid-cols-2 gap-3">
             <Field label="구분">
               {picked && !picked.income ? (
-                <Segmented label="구분" value={nature ?? picked.nature} onChange={(v) => setNature(v)} options={EXPENSE_NATURES} />
+                <Segmented fill label="구분" value={nature ?? picked.nature} onChange={(v) => setNature(v)} options={EXPENSE_NATURES} />
               ) : (
                 <Segmented
+                  fill
                   label="구분"
                   disabled
                   value={category === AS_TRANSFER ? "transfer" : picked?.income ? "income" : ""}
@@ -270,9 +303,40 @@ export function TransactionDialog({
           <Field label="메모" htmlFor="tx-memo">
             <Textarea id="tx-memo" value={memo} onChange={(e) => setMemo(e.target.value)} maxLength={TX_LIMITS.memo} />
           </Field>
+          {editing && (
+            <Field
+              label="같은 내용의 다른 내역"
+              help={
+                canApplyToSame ? (
+                  <>
+                    내용이 &ldquo;{description.trim()}&rdquo;인 내역의 분류·구분도 같이 바꿔요.
+                    <br />
+                    날짜·금액·메모는 이 내역만 바뀌어요.
+                  </>
+                ) : (
+                  "내용이 비어 있으면 이 내역만 바꿀 수 있어요."
+                )
+              }
+            >
+              <Segmented
+                fill
+                label="같은 내용의 다른 내역"
+                disabled={!canApplyToSame}
+                value={canApplyToSame ? applyTo : "this"}
+                onChange={(v) => setApplyTo(v)}
+                options={APPLY_TO}
+              />
+            </Field>
+          )}
+          {editing?.source === "import" && (
+            <CheckField>
+              <Checkbox checked={canSaveRule && saveRule} disabled={!canSaveRule} onCheckedChange={(v) => setSaveRule(v === true)} />
+              다음에 엑셀로 가져올 때도 &ldquo;{description.trim()}&rdquo;은(는) 이 분류로
+            </CheckField>
+          )}
           {error && <Notice tone="signal">{error}</Notice>}
-        </div>
-        <DialogFooter className="sm:justify-between">
+        {/* 버튼은 고정하지 않고 입력 칸 아래에 둔다(스크롤해서 내려가면 보임) */}
+        <DialogFooter className="mt-2 pb-1 sm:justify-between">
           {editing ? (
             <Button variant="destructive" onClick={() => setConfirmDelete(true)} disabled={busy}>
               삭제
@@ -289,6 +353,7 @@ export function TransactionDialog({
             </Button>
           </div>
         </DialogFooter>
+        </div>
         <ConfirmDialog
           open={confirmDelete}
           onOpenChange={setConfirmDelete}
