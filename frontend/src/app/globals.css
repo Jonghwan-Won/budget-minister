@@ -18,6 +18,8 @@
   --red: #e4002b;
   --fix: #f08a9c;
   --grey: #c9c9c9;
+  --ok: #3ccf74; /* 완료 표시(토스트 체크) — 검정 토스트 위에 쓰므로 밝은 초록 */
+  --blue: #1f5fd6; /* 들어온 돈·전월보다 늘어난 값(+) 표시 */
 
   --radius: 0px;
   --background: var(--bg);
@@ -51,6 +53,8 @@
     --red: #ff4d66;
     --fix: #9a3346;
     --grey: #4a4a4a;
+    --ok: #17803d;
+    --blue: #6f9dff;
   }
 }
 
@@ -64,6 +68,8 @@
   --red: #ff4d66;
   --fix: #9a3346;
   --grey: #4a4a4a;
+  --ok: #17803d;
+  --blue: #6f9dff;
 }
 
 @theme inline {
@@ -97,6 +103,8 @@
   --color-signal: var(--red);
   --color-fixed: var(--fix);
   --color-grey: var(--grey);
+  --color-ok: var(--ok);
+  --color-blue: var(--blue);
 
   --radius-sm: var(--radius);
   --radius-md: var(--radius);

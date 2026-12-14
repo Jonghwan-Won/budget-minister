@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Archivo, Noto_Sans_KR } from "next/font/google";
+import { ToastProvider } from "@/components/ui/toast";
 import "./globals.css";
 
 // next/font는 빌드 때 글꼴을 받아 자체 호스팅한다(실행 중 Google로 요청하지 않음).
@@ -23,7 +24,9 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ko" className={`${archivo.variable} ${notoSansKr.variable}`}>
-      <body>{children}</body>
+      <body>
+        <ToastProvider>{children}</ToastProvider>
+      </body>
     </html>
   );
 }

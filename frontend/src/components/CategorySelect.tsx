@@ -60,7 +60,7 @@ export function CategorySelect({
   }
 
   return (
-    <div data-slot="category-select" className="grid grid-cols-2 gap-2">
+    <div data-slot="category-select" className="grid grid-cols-2 gap-3">
       <Select value={groupId || undefined} onValueChange={chooseGroup}>
         <SelectTrigger id={id} aria-label="대분류" aria-invalid={invalid && !groupId ? true : undefined} className="w-full">
           <SelectValue placeholder="대분류" />

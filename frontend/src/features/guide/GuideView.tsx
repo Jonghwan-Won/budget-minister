@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BarList, KpiRow, MemberBadge, Meter, NatureChip, SectionTitle, SharedMark } from "@/components/kit";
+import { BarList, KpiRow, KpiSummary, MemberBadge, Meter, NatureChip, SectionTitle, SharedMark } from "@/components/kit";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -15,6 +15,7 @@ import { EmptyState, LoadingState, Notice } from "@/components/ui/status";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/components/ui/toast";
 import { man, won } from "@/lib/money";
 
 // 공통 UI 살아 있는 견본. 규칙 설명은 frontend/UI_GUIDE.md, 여기서는 실제 모양을 확인한다.
@@ -28,6 +29,8 @@ const COLORS = [
   ["--red", "bg-signal", "변동지출·초과·포커스·강조"],
   ["--fix", "bg-fixed", "고정지출"],
   ["--grey", "bg-grey", "얇은 구분선·수입"],
+  ["--ok", "bg-ok", "완료 표시(토스트 체크)에만"],
+  ["--blue", "bg-blue", "입금·전월보다 덜 쓴 값에만"],
 ] as const;
 
 const GUIDE_GROUPS: [string, string[]][] = [
@@ -52,6 +55,7 @@ function Code({ children }: { children: string }) {
 }
 
 export function GuideView() {
+  const toast = useToast();
   const [scope, setScope] = useState<"me" | "group">("me");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -171,6 +175,20 @@ export function GuideView() {
             ["group", "우리집"],
           ]}
         />
+        <p className="mt-4 mb-2 text-[13px] text-mut">fill — 폼 안에서 칸 너비를 꽉 채우고 버튼을 같은 너비로</p>
+        <div className="max-w-[240px]">
+          <Segmented
+            fill
+            value="variable"
+            onChange={() => {}}
+            label="구분 견본"
+            options={[
+              ["variable", "변동"],
+              ["fixed", "고정"],
+              ["saving", "저축성"],
+            ]}
+          />
+        </div>
         <Tabs defaultValue="categories" className="mt-6">
           <TabsList>
             <TabsTrigger value="categories">분류</TabsTrigger>
@@ -210,6 +228,27 @@ export function GuideView() {
             { label: "변동", value: man(1_870_000), tone: "red" },
             { label: "모은 돈", value: man(1_900_000) },
           ]}
+        />
+        <p className="mb-2 text-[13px] text-mut">한 달 요약(월간·내역 위): KpiSummary — 수입 = 지출(고정 + 변동) + 모은 돈(저축성 + 잔액)</p>
+        <KpiSummary
+          k={{
+            income: 5_200_000,
+            consumption: 3_300_000,
+            fixed: 1_430_000,
+            variable: 1_870_000,
+            saving: 1_000_000,
+            kept: 1_900_000,
+            balance: 900_000,
+            settlement: 100_000,
+            realIncome: 5_100_000,
+            realConsumption: 3_200_000,
+          }}
+          incomeSources={[
+            { label: "급여", amount: 5_000_000, settlement: false },
+            { label: "기타 수입", amount: 100_000, settlement: false },
+            { label: "정산·분담", amount: 100_000, settlement: true },
+          ]}
+          goal={{ amount: 2_500_000, met: false }}
         />
         <div className="grid gap-8 md:grid-cols-2">
           <BarList
@@ -269,6 +308,12 @@ export function GuideView() {
           </Notice>
           <EmptyState action={<Button variant="outline">엑셀 가져오기</Button>}>이 달에 해당하는 내역이 없어요.</EmptyState>
           <LoadingState />
+          <div>
+            <Button variant="outline" onClick={() => toast("고쳤어요.")}>
+              토스트 띄우기
+            </Button>
+            <p className="mt-2 text-[13px] text-mut">끝난 동작의 결과 한 줄. 화면 아래 가운데, 3초 뒤 사라지고 누르면 바로 닫혀요.</p>
+          </div>
         </div>
       </Spec>
 

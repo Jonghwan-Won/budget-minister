@@ -1,7 +1,8 @@
 // 화면 공용 조각 — 스위스 시간표 스타일 (04_화면설계서.md 7절)
-import type { Nature } from "@/api/types";
+import type { IncomeSource, Nature } from "@/api/types";
 import { Badge, type badgeVariants } from "@/components/ui/badge";
 import { NATURE_LABEL } from "@/lib/labels";
+import { m1, man, won } from "@/lib/money";
 import type { VariantProps } from "class-variance-authority";
 
 type BadgeProps = VariantProps<typeof badgeVariants>;
@@ -20,6 +21,159 @@ export function KpiRow({ items, cols = 5 }: { items: { label: string; value: str
         </div>
       ))}
     </div>
+  );
+}
+
+/**
+ * 한 달 요약: 큰 숫자 세 개가 "수입 = 지출 + 모은 돈"이 되게 하고, 각 숫자 아래에 구성(고정·변동 / 저축성·잔액)을 둔다.
+ * 지출은 소비성 지출(고정 + 변동). 저축성은 쓴 돈이 아니라 모은 돈 쪽. 값은 모두 서버 계산, 여기서는 표시만.
+ * 수입 아래에는 출처(소분류)별 합계, 정산이 있으면 실수입·실제 부담 줄을 덧붙이고, goal을 주면 모은 돈 옆에 목표 달성 여부를 보인다.
+ */
+export function KpiSummary({
+  k,
+  incomeSources = [],
+  goal,
+}: {
+  k: {
+    income: number;
+    consumption: number;
+    fixed: number;
+    variable: number;
+    saving: number;
+    kept: number;
+    balance: number;
+    settlement: number;
+    realIncome: number;
+    realConsumption: number;
+  };
+  incomeSources?: IncomeSource[];
+  goal?: { amount: number; met: boolean };
+}) {
+  const hasSettlement = k.settlement > 0;
+  return (
+    <div className="mb-6 grid border-t-4 border-line sm:grid-cols-3">
+      <KpiCell label="수입" value={won(k.income)}>
+        {incomeSources.map((s) => (
+          <KpiPart key={s.label} label={s.settlement ? `${s.label} (정산)` : s.label} value={won(s.amount)} />
+        ))}
+        {hasSettlement && <KpiPart label="실수입 (정산·분담 제외)" value={won(k.realIncome)} strong />}
+      </KpiCell>
+      <KpiCell label="지출" value={won(k.consumption)} tone="red">
+        <KpiPart label="고정지출" value={won(k.fixed)} />
+        <KpiPart label="변동지출" value={won(k.variable)} tone="red" />
+        {hasSettlement && <KpiPart label="실제 부담 (정산·분담 제외)" value={won(k.realConsumption)} strong />}
+      </KpiCell>
+      <KpiCell
+        label="모은 돈"
+        value={won(k.kept)}
+        tone={k.kept < 0 ? "red" : undefined}
+        badge={
+          goal && (
+            <span className="text-[13px]">
+              목표 {man(goal.amount)} <b className={goal.met ? "" : "text-signal"}>{goal.met ? "달성" : "미달"}</b>
+            </span>
+          )
+        }
+      >
+        <KpiPart label="저축성지출" value={won(k.saving)} />
+        <KpiPart label="잔액" value={won(k.balance)} tone={k.balance < 0 ? "red" : undefined} />
+      </KpiCell>
+    </div>
+  );
+}
+
+function KpiCell({
+  label,
+  value,
+  tone,
+  badge,
+  children,
+}: {
+  label: string;
+  value: string;
+  tone?: "red";
+  badge?: React.ReactNode;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="border-b border-grey py-3 sm:border-b-0 sm:pr-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+        <b className="text-base font-bold text-ink">{label}</b>
+        {badge}
+      </div>
+      <b className={cn("num block text-[clamp(24px,3.4vw,38px)] leading-tight", tone === "red" && "text-signal")}>{value}</b>
+      {children && <div className="mt-2 grid gap-0.5 border-t border-grey pt-2">{children}</div>}
+    </div>
+  );
+}
+
+function KpiPart({ label, value, tone, strong }: { label: string; value: string; tone?: "red"; strong?: boolean }) {
+  return (
+    <div className={cn("flex justify-between gap-3 text-sm", strong && "mt-1 border-t border-dashed border-grey pt-1")}>
+      <span className="truncate text-mut">{label}</span>
+      <b className={cn("num", tone === "red" && "text-signal")}>{value}</b>
+    </div>
+  );
+}
+
+/**
+ * 달력 한 칸의 금액(월간 지출 달력·내역 달력 공용). +입금은 파랑, −지출(저축성·고정·변동)은 그날 변동지출이 있으면 빨강.
+ * 값은 서버 결산(calendar)의 그날 합계 그대로.
+ */
+export function DayAmounts({ income, expense, variable, noSpend }: { income: number; expense: number; variable: number; noSpend: boolean }) {
+  return (
+    <span className="mt-auto grid w-full justify-items-end text-[10px] leading-tight sm:text-[11px]">
+      {income !== 0 && <small className="num max-w-full truncate text-blue">+{short(income)}</small>}
+      {expense > 0 && <small className={cn("num max-w-full truncate", variable > 0 && "text-signal")}>−{short(expense)}</small>}
+      {income === 0 && expense <= 0 && noSpend && <small className="font-bold">무지출</small>}
+    </span>
+  );
+}
+
+/** 달력 칸용 짧은 금액: 1만 원 이상은 "12만", 그보다 작으면 원 단위 그대로("3,200") — "0만"으로 보이지 않게 */
+function short(n: number): string {
+  return Math.abs(n) >= 10_000 ? `${m1(n)}만` : won(n);
+}
+
+/** 달력 보는 법 — 표시(같은 너비 칸) + 설명을 2칸 격자로 줄 맞춰 늘어놓는다 */
+export function CalendarLegend() {
+  const items: [React.ReactNode, string][] = [
+    [<b key="i" className="num text-blue">+</b>, "입금"],
+    [<b key="e" className="num text-ink">−</b>, "지출 (저축성·고정·변동)"],
+    [<b key="v" className="num text-signal">−</b>, "변동지출 있는 날"],
+    [<span key="n" className="size-3 outline-2 -outline-offset-2 outline-ink" />, "무지출"],
+  ];
+  return (
+    <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-[13px] text-mut">
+      {items.map(([mark, label]) => (
+        <li key={label} className="flex items-center gap-1.5">
+          <span className="grid size-4 shrink-0 place-items-center">{mark}</span>
+          {label}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * 지출의 전월 대비 차이(서버 값). 지출 입장에서 읽히게: 더 썼으면 ▲ 빨강, 덜 썼으면 ▼ 파랑, 같으면 "같음".
+ * words면 "65,932 더 씀 / 덜 씀"(팝업 문장용), 아니면 "▲ 65,932"(표 칸용 — 범례는 표 아래에 한 번).
+ */
+export function DiffAmount({ diff, words = false }: { diff: number; words?: boolean }) {
+  if (diff === 0) return <b>같음</b>;
+  const more = diff > 0;
+  return (
+    <b className={cn("num", more ? "text-signal" : "text-blue")}>
+      {words ? (
+        <>
+          {won(Math.abs(diff))} {more ? "더 씀" : "덜 씀"}
+        </>
+      ) : (
+        <>
+          {more ? "▲" : "▼"} {won(Math.abs(diff))}
+        </>
+      )}
+    </b>
   );
 }
 

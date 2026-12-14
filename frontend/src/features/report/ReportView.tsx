@@ -104,7 +104,8 @@ function YearBody({ report }: { report: ReportYearly }) {
   return (
     <>
       <h2 className="mb-[18px] max-w-[28em] text-[clamp(24px,3.6vw,36px)] leading-tight font-black text-balance">
-        {report.year}년, 한 달에 평균 {man(report.headline.avgConsumption)} 쓰고 {man(report.headline.avgKept)}씩 모았어요.
+        {/* 연도는 위 선택 상자에 있어 문장에서는 뺀다 */}
+        한 달에 평균 {man(report.headline.avgConsumption)} 쓰고 {man(report.headline.avgKept)}씩 모았어요.
       </h2>
       <KpiRow
         items={[

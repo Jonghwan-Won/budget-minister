@@ -10,6 +10,7 @@ function Segmented<T extends string>({
   options,
   label,
   disabled = false,
+  fill = false,
   className,
 }: {
   value: T
@@ -19,10 +20,12 @@ function Segmented<T extends string>({
   label: string
   /** 아직 고를 수 없을 때(앞 칸을 먼저 골라야 할 때) 자리는 그대로 두고 흐리게 */
   disabled?: boolean
+  /** 칸 너비를 꽉 채우고 버튼끼리 같은 너비로(폼 안에서 다른 칸과 줄 맞출 때) */
+  fill?: boolean
   className?: string
 }) {
   return (
-    <div data-slot="segmented" role="group" aria-label={label} aria-disabled={disabled || undefined} className={cn("flex", className)}>
+    <div data-slot="segmented" role="group" aria-label={label} aria-disabled={disabled || undefined} className={cn("flex", fill && "w-full", className)}>
       {options.map(([v, text]) => (
         <button
           key={v}
@@ -32,6 +35,7 @@ function Segmented<T extends string>({
           onClick={() => onChange(v)}
           className={cn(
             "min-h-11 cursor-pointer border-2 border-line px-3.5 text-sm font-bold not-first:-ml-0.5 focus-visible:relative focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default disabled:border-grey disabled:text-mut disabled:hover:bg-background",
+            fill && "min-w-0 flex-1 basis-0 px-1",
             value === v ? "bg-ink text-background" : "bg-background text-ink hover:bg-soft",
             disabled && value === v && "border-grey bg-grey text-ink",
           )}
