@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.TransactionMapper">
+
+    <select id="selectList" resultType="io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.TransactionMapper$TxListRow">
+   SELECT A.id
+        , A.tx_date
+        , A.tx_time
+        , A.kind::text   AS kind
+        , A.nature::text AS nature
+        , A.category_id
+        , B.name         AS category_name
+        , C.id           AS group_id
+        , C.name         AS group_name
+        , A.exclude_reason
+        , A.description
+        , A.amount
+        , A.discount
+        , A.payment_method
+        , A.memo
+        , A.source::text AS source
+     FROM TRANSACTIONS    A
+LEFT JOIN CATEGORY        B
+       ON A.category_id = B.id
+LEFT JOIN CATEGORY_GROUP  C
+       ON B.group_id = C.id
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.kind <![CDATA[<>]]> 'hidden'
+      AND A.tx_date <![CDATA[>=]]> #{from}
+      AND A.tx_date <![CDATA[<]]> #{to}
+    ORDER
+       BY A.tx_date DESC
+        , A.tx_time DESC
+        , A.created_at DESC
+    </select>
+
+    <!-- 이체·숨김은 어떤 합계에도 넣지 않는다. 환불은 음수 지출이라 그대로 더한다 -->
+    <select id="selectSummary" resultType="io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.TransactionMapper$MonthSummaryRow">
+   SELECT COALESCE(SUM(A.amount) FILTER (WHERE A.kind = 'income'), 0)                          AS income
+        , COALESCE(SUM(A.amount) FILTER (WHERE A.kind = 'expense' AND A.nature = 'saving'), 0)   AS saving
+        , COALESCE(SUM(A.amount) FILTER (WHERE A.kind = 'expense' AND A.nature = 'fixed'), 0)    AS fixed
+        , COALESCE(SUM(A.amount) FILTER (WHERE A.kind = 'expense' AND A.nature = 'variable'), 0) AS variable
+     FROM TRANSACTIONS  A
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.tx_date <![CDATA[>=]]> #{from}
+      AND A.tx_date <![CDATA[<]]> #{to}
+    </select>
+
+    <select id="selectCategory" resultType="io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.TransactionMapper$CategoryInfo">
+   SELECT B.type::text   AS group_type
+        , A.nature::text AS nature
+     FROM CATEGORY        A
+     JOIN CATEGORY_GROUP  B
+       ON A.group_id = B.id
+    WHERE 1=1
+      AND B.ledger_id = #{ledgerId}
+      AND A.id = #{categoryId}
+    </select>
+
+    <select id="selectOwn" resultType="io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.TransactionMapper$OwnTx">
+   SELECT A.id
+        , A.kind::text            AS kind
+        , A.source::text          AS source
+        , A.bk_type IS NOT NULL   AS imported
+     FROM TRANSACTIONS  A
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.id = #{id}
+    </select>
+
+    <insert id="insertManual">
+   INSERT
+     INTO TRANSACTIONS
+        ( id
+        , ledger_id
+        , tx_date
+        , tx_time
+        , kind
+        , nature
+        , category_id
+        , exclude_reason
+        , description
+        , amount
+        , payment_method
+        , memo
+        , source
+        , created_by
+        , updated_by
+        )
+   VALUES
+        ( #{t.id}
+        , #{ledgerId}
+        , #{t.txDate}
+        , #{t.txTime}
+        , CAST(#{t.kind} AS tx_kind)
+        , CAST(#{t.nature} AS nature)
+        , #{t.categoryId}
+        , #{t.excludeReason}
+        , #{t.description}
+        , #{t.amount}
+        , #{t.paymentMethod}
+        , #{t.memo}
+        , 'manual'
+        , #{userId}
+        , #{userId}
+        )
+    </insert>
+
+    <!-- 뱅샐 원본(bk_*)과 출처는 그대로 둔다 -->
+    <update id="updateTx">
+   UPDATE TRANSACTIONS  A
+      SET tx_date         = #{t.txDate}
+        , tx_time         = #{t.txTime}
+        , kind            = CAST(#{t.kind} AS tx_kind)
+        , nature          = CAST(#{t.nature} AS nature)
+        , category_id     = #{t.categoryId}
+        , exclude_reason  = #{t.excludeReason}
+        , description     = #{t.description}
+        , amount          = #{t.amount}
+        , payment_method  = #{t.paymentMethod}
+        , memo            = #{t.memo}
+        , updated_by      = #{userId}
+        , updated_at      = now()
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.id = #{t.id}
+    </update>
+
+    <update id="updateSameDescription">
+   UPDATE TRANSACTIONS  A
+      SET kind            = CAST(#{t.kind} AS tx_kind)
+        , nature          = CAST(#{t.nature} AS nature)
+        , category_id     = #{t.categoryId}
+        , exclude_reason  = #{t.excludeReason}
+        , updated_by      = #{userId}
+        , updated_at      = now()
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.id &lt;&gt; #{t.id}
+      AND A.description = #{t.description}
+      AND A.kind &lt;&gt; 'hidden'
+      AND A.paired_tx_id IS NULL
+      AND NOT EXISTS (
+             SELECT 1
+               FROM TRANSACTIONS  B
+              WHERE 1=1
+                AND B.paired_tx_id = A.id
+          )
+    <if test="from != null">
+      AND A.tx_date &gt;= #{from}
+    </if>
+    </update>
+
+    <delete id="deleteTx">
+   DELETE
+     FROM TRANSACTIONS  A
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.id = #{id}
+    </delete>
+
+    <update id="hideTx">
+   UPDATE TRANSACTIONS  A
+      SET kind             = 'hidden'
+        , nature           = NULL
+        , category_id      = NULL
+        , exclude_reason   = #{reason}
+        , shared_group_id  = NULL
+        , updated_by       = #{userId}
+        , updated_at       = now()
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.id = #{id}
+    </update>
+
+    <select id="selectPaymentMethods" resultType="string">
+   SELECT A.payment_method
+     FROM TRANSACTIONS  A
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.payment_method <![CDATA[<>]]> ''
+    GROUP
+       BY A.payment_method
+    ORDER
+       BY COUNT(*) DESC
+        , MAX(A.tx_date) DESC
+    LIMIT #{limit}
+    </select>
+
+    <select id="selectMonths" resultType="string">
+   SELECT DISTINCT to_char(A.tx_date, 'YYYY-MM') AS ym
+     FROM TRANSACTIONS  A
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.kind <![CDATA[<>]]> 'hidden'
+    ORDER
+       BY ym DESC
+    </select>
+
+</mapper>

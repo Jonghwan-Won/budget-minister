@@ -1,0 +1,42 @@
+{
+  "_comment": "가구 생성 시 기본 분류 체계. type: income|saving|consumption, nature: income|saving|fixed|variable. 배열 순서 = sort_order. 프로토타입 TAX0 + FIXED 집합과 동일.",
+  "groups": [
+    { "name": "수입", "type": "income", "protected": true, "categories": [
+      ["이월","income"],["급여","income"],["수당","income"],["상여","income"],["투자수익","income"],["이자","income"],["부수익","income"],["처분소득","income"],["기타 수입","income"],["정산·분담","income","settlement"] ] },
+    { "name": "저축성지출", "type": "saving", "protected": true, "categories": [
+      ["예/적금","saving"],["주택청약","saving"],["퇴직연금","saving"],["비상금","saving"],["투자","saving"],["기타 저축","saving"] ] },
+    { "name": "식비", "type": "consumption", "categories": [
+      ["시장/마트","variable"],["외식/배달","variable"],["간식","variable"],["술/회식","variable"],["커피숍","variable"],["기타 식비","variable"],["집들이","variable"] ] },
+    { "name": "주거비", "type": "consumption", "categories": [
+      ["재산세","fixed"],["월세","fixed"],["주담대 이자","fixed"],["주담대 원금","fixed"],["주담대 원리금","fixed"],["관리비","fixed"],["수도세","fixed"],["전기세","fixed"],["가스비","fixed"],["기타 주거비","variable"],["렌탈료","fixed"] ] },
+    { "name": "생활용품비", "type": "consumption", "categories": [
+      ["가구/가전","variable"],["주방/욕실","variable"],["오피스/문구","variable"],["멤버십","variable"],["기타 생활용품","variable"],["기타 잡지출","variable"] ] },
+    { "name": "반려동물비", "type": "consumption", "categories": [
+      ["사료/간식","variable"],["용품/장난감","variable"],["병원/접종","variable"],["미용","variable"],["기타 반려동물","variable"] ] },
+    { "name": "의류미용비", "type": "consumption", "categories": [
+      ["의류","variable"],["패션잡화","variable"],["세탁비","variable"],["기타 의류","variable"],["화장품","variable"],["미용실","variable"],["기타 미용","variable"] ] },
+    { "name": "교육비", "type": "consumption", "categories": [
+      ["학교","variable"],["학원","variable"],["도서","variable"],["강의","variable"],["기타 교육","variable"] ] },
+    { "name": "문화생활비", "type": "consumption", "categories": [
+      ["영화/관람","variable"],["여가","variable"],["여행","variable"],["OTT","fixed"],["게임","variable"],["기타 문화생활","variable"] ] },
+    { "name": "의료비", "type": "consumption", "categories": [
+      ["병원","variable"],["약국","variable"],["영양제","variable"],["보험료","fixed"],["기타 의료비","variable"] ] },
+    { "name": "유류교통비", "type": "consumption", "categories": [
+      ["자동차보험","fixed"],["자동차할부","fixed"],["자동차세","fixed"],["유류비/충전비","variable"],["수리비","variable"],["톨비/하이패스","variable"],["주차비","variable"],["버스/지하철","variable"],["택시","variable"],["기차","variable"],["항공","variable"],["기타 교통","variable"] ] },
+    { "name": "통신비", "type": "consumption", "categories": [
+      ["핸드폰","fixed"],["인터넷","fixed"],["IPTV","fixed"],["구독서비스","fixed"],["우편/택배","variable"],["기타 통신","variable"] ] },
+    { "name": "경조사회비", "type": "consumption", "categories": [
+      ["축의금","variable"],["조의금","variable"],["기부금","variable"],["모임회비","variable"],["선물","variable"],["용돈","variable"],["기타 경조사","variable"] ] },
+    { "name": "♥신혼여행", "type": "consumption", "categories": [
+      ["교통비","variable"],["숙박비","variable"],["투어","variable"],["시장/마트","variable"],["외식/배달","variable"],["기타","variable"] ] },
+    { "name": "기타", "type": "consumption", "categories": [
+      ["기타","variable"] ] }
+  ],
+  "budgets": {
+    "식비": 900000, "주거비": 2300000, "생활용품비": 450000, "반려동물비": 0, "의류미용비": 200000,
+    "교육비": 50000, "문화생활비": 250000, "의료비": 250000, "유류교통비": 150000, "통신비": 170000,
+    "경조사회비": 150000, "♥신혼여행": 0, "기타": 100000
+  },
+  "monthlySavingGoal": 2500000,
+  "members": []
+}

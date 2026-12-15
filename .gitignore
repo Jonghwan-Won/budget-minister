@@ -5,6 +5,14 @@
 !**/.env.example
 *.local.*
 *.local
+
+# ---- 키·인증서 ----
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
 backend/.env.dev
 frontend/.env.local
 
@@ -12,17 +20,18 @@ frontend/.env.local
 .DS_Store
 Thumbs.db
 desktop.ini
-.idea/*
-!.idea/codeStyles/
+# 하위 폴더(backend/.idea 등)까지 — 공유할 코드 스타일·추천 확장만 예외
+**/.idea/*
+!**/.idea/codeStyles/
 *.iml
-.vscode/*
-!.vscode/extensions.json
+**/.vscode/*
+!**/.vscode/extensions.json
+# Claude Code 개인 설정(settings.local.json은 위 *.local.* 로 이미 제외)
 
-# ---- Backend (Gradle / Kotlin) ----
+# ---- Backend (Gradle / Java) ----
 .gradle/
 **/build/
 !**/src/**/build/
-.kotlin/
 *.class
 *.log
 hs_err_pid*
@@ -49,9 +58,20 @@ deploy/**/ts/state/
 deploy/**/pg/
 deploy/**/backup/
 *.dump
+*.backup
+*.bak
+*.sql.gz
+*.db
+*.sqlite
+*.sqlite3
 
-# ---- 개인 데이터 ----
+# ---- 개인 데이터(금융 내보내기 파일) ----
 *.xlsx
 *.xls
+*.csv
+*.ofx
+*.qif
 !**/test/resources/fixtures/**/*.xlsx
+!**/test/resources/fixtures/**/*.csv
 !**/e2e/fixtures/**/*.xlsx
+!**/e2e/fixtures/**/*.csv

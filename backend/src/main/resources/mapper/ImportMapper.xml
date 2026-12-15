@@ -1,0 +1,308 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.ImportMapper">
+
+    <!-- 분류 체계: 대분류 순서 → 소분류 순서 -->
+    <select id="selectTaxonomy" resultType="io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.ImportMapper$CategoryRow">
+   SELECT A.id
+        , A.group_id
+        , B.name        AS group_name
+        , B.type::text  AS group_type
+        , A.name
+        , A.nature::text AS nature
+     FROM CATEGORY        A
+     JOIN CATEGORY_GROUP  B
+       ON A.group_id = B.id
+    WHERE 1=1
+      AND B.ledger_id = #{ledgerId}
+    ORDER
+       BY B.sort_order ASC
+        , A.sort_order ASC
+    </select>
+
+    <!-- 적용 순서: 사용자 규칙(앞에 저장한 것일수록 priority 작음) → 기본 규칙(정의 순) -->
+    <select id="selectRules" resultType="io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.ImportMapper$RuleRow">
+   SELECT A.keyword
+        , A.match_type::text AS match_type
+        , A.category_id
+        , A.nature::text     AS nature
+     FROM CLASSIFICATION_RULE  A
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+    ORDER
+       BY A.is_default ASC
+        , A.priority ASC
+        , A.created_at DESC
+    </select>
+
+    <!-- 비교 대상: 가져온 내역(뱅샐 원본 있음, 숨김 포함). 먼저 들어온 순 -->
+    <select id="selectImported" resultType="io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.ImportMapper$ExistingRow">
+   SELECT A.id
+        , A.tx_date
+        , A.tx_time
+        , A.bk_type
+        , A.bk_category
+        , A.bk_raw_amount
+        , A.payment_method
+        , A.description
+     FROM TRANSACTIONS  A
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.bk_type IS NOT NULL
+    ORDER
+       BY A.created_at ASC
+        , A.tx_date ASC
+        , A.tx_time ASC
+        , A.id ASC
+    </select>
+
+    <select id="selectBasis" resultType="io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.ImportMapper$BasisRow">
+   SELECT (SELECT COUNT(*)
+             FROM TRANSACTIONS  T
+            WHERE 1=1
+              AND T.ledger_id = #{ledgerId}
+              AND T.bk_type IS NOT NULL)                    AS imported_count
+        , (SELECT COALESCE(MAX(T.updated_at)::text, '')
+             FROM TRANSACTIONS  T
+            WHERE 1=1
+              AND T.ledger_id = #{ledgerId}
+              AND T.bk_type IS NOT NULL)                    AS imported_max_updated
+        , (SELECT COUNT(*)
+             FROM CLASSIFICATION_RULE  R
+            WHERE 1=1
+              AND R.ledger_id = #{ledgerId})                AS rule_count
+        , (SELECT COALESCE(MAX(R.created_at)::text, '')
+             FROM CLASSIFICATION_RULE  R
+            WHERE 1=1
+              AND R.ledger_id = #{ledgerId})                AS rule_max_created
+        , (SELECT COUNT(*)
+             FROM CATEGORY        C
+             JOIN CATEGORY_GROUP  G
+               ON C.group_id = G.id
+            WHERE 1=1
+              AND G.ledger_id = #{ledgerId})                AS category_count
+    </select>
+
+    <select id="selectSnapshots" resultType="io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.ImportMapper$TxSnapshot">
+   SELECT A.id
+        , A.kind::text   AS kind
+        , A.nature::text AS nature
+        , A.category_id
+        , A.amount
+        , A.exclude_reason
+        , A.description
+        , A.bk_type
+        , A.bk_category
+        , A.bk_raw_amount
+     FROM TRANSACTIONS  A
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.id IN
+    <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <insert id="insertBatch">
+   INSERT
+     INTO IMPORT_BATCH
+        ( id
+        , ledger_id
+        , file_name
+        , imported_by
+        )
+   VALUES
+        ( #{id}
+        , #{ledgerId}
+        , #{fileName}
+        , #{userId}
+        )
+    </insert>
+
+    <!-- 호출하는 쪽에서 1,000건 단위로 나눠 보낸다 -->
+    <insert id="insertTransactions">
+   INSERT
+     INTO TRANSACTIONS
+        ( id
+        , ledger_id
+        , tx_date
+        , tx_time
+        , kind
+        , nature
+        , category_id
+        , exclude_reason
+        , description
+        , amount
+        , payment_method
+        , memo
+        , source
+        , import_batch_id
+        , bk_type
+        , bk_category
+        , bk_raw_amount
+        , created_by
+        , updated_by
+        )
+   VALUES
+    <foreach collection="rows" item="r" separator=",">
+        ( #{r.id}
+        , #{ledgerId}
+        , #{r.txDate}
+        , #{r.txTime}
+        , CAST(#{r.kind} AS tx_kind)
+        , CAST(#{r.nature} AS nature)
+        , #{r.categoryId}
+        , #{r.excludeReason}
+        , #{r.description}
+        , #{r.amount}
+        , #{r.paymentMethod}
+        , #{r.memo}
+        , 'import'
+        , #{batchId}
+        , #{r.bkType}
+        , #{r.bkCategory}
+        , #{r.bkRawAmount}
+        , #{userId}
+        , #{userId}
+        )
+    </foreach>
+    </insert>
+
+    <insert id="insertChanges">
+   INSERT
+     INTO IMPORT_BATCH_CHANGE
+        ( batch_id
+        , transaction_id
+        , change_type
+        , before
+        )
+   VALUES
+    <foreach collection="changes" item="c" separator=",">
+        ( #{batchId}
+        , #{c.transactionId}
+        , CAST(#{c.changeType} AS change_type)
+        , CAST(#{c.before} AS jsonb)
+        )
+    </foreach>
+    </insert>
+
+    <update id="updateSnapshot">
+   UPDATE TRANSACTIONS  A
+      SET kind           = CAST(#{s.kind} AS tx_kind)
+        , nature         = CAST(#{s.nature} AS nature)
+        , category_id    = #{s.categoryId}
+        , amount         = #{s.amount}
+        , exclude_reason = #{s.excludeReason}
+        , description    = #{s.description}
+        , bk_type        = #{s.bkType}
+        , bk_category    = #{s.bkCategory}
+        , bk_raw_amount  = #{s.bkRawAmount}
+        , updated_by     = #{userId}
+        , updated_at     = now()
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.id = #{s.id}
+    </update>
+
+    <update id="updateBatchCounts">
+   UPDATE IMPORT_BATCH  A
+      SET added_count   = #{added}
+        , hidden_count  = #{hidden}
+        , updated_count = #{updated}
+        , skipped_count = #{skipped}
+    WHERE 1=1
+      AND A.id = #{batchId}
+    </update>
+
+    <select id="selectBatches" resultType="io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.ImportMapper$BatchRow">
+   SELECT A.id
+        , A.file_name
+        , A.imported_at
+        , A.added_count
+        , A.hidden_count
+        , A.updated_count
+        , A.skipped_count
+        , A.status::text AS status
+     FROM IMPORT_BATCH  A
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+    ORDER
+       BY A.imported_at DESC
+    </select>
+
+    <select id="selectBatch" resultType="io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.ImportMapper$BatchRow">
+   SELECT A.id
+        , A.file_name
+        , A.imported_at
+        , A.added_count
+        , A.hidden_count
+        , A.updated_count
+        , A.skipped_count
+        , A.status::text AS status
+     FROM IMPORT_BATCH  A
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.id = #{batchId}
+    </select>
+
+    <!-- 되돌리기는 기록의 역순으로 -->
+    <select id="selectChanges" resultType="io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.ImportMapper$ChangeRow">
+   SELECT A.transaction_id
+        , A.change_type::text AS change_type
+        , A.before::text      AS before
+     FROM IMPORT_BATCH_CHANGE  A
+    WHERE 1=1
+      AND A.batch_id = #{batchId}
+    ORDER
+       BY A.id DESC
+    </select>
+
+    <select id="countLaterUpdates" resultType="int">
+   SELECT COUNT(*)
+     FROM IMPORT_BATCH_CHANGE  A
+     JOIN IMPORT_BATCH         B
+       ON A.batch_id = B.id
+     JOIN IMPORT_BATCH         C
+       ON C.id = #{batchId}
+    WHERE 1=1
+      AND B.ledger_id = #{ledgerId}
+      AND B.status = 'applied'
+      AND B.imported_at > C.imported_at
+      AND A.change_type = 'update'
+      AND A.transaction_id IN (SELECT D.transaction_id
+                                 FROM IMPORT_BATCH_CHANGE  D
+                                WHERE 1=1
+                                  AND D.batch_id = #{batchId})
+    </select>
+
+    <!-- 반영과 같은 트랜잭션에서 넣고 고친 행은 updated_at = imported_at(now()가 같음). 그보다 늦으면 나중에 고친 것 -->
+    <select id="countEditedAfter" resultType="int">
+   SELECT COUNT(*)
+     FROM IMPORT_BATCH_CHANGE  A
+     JOIN IMPORT_BATCH         B
+       ON A.batch_id = B.id
+     JOIN TRANSACTIONS         C
+       ON C.id = A.transaction_id
+    WHERE 1=1
+      AND B.ledger_id = #{ledgerId}
+      AND B.id = #{batchId}
+      AND C.updated_at <![CDATA[>]]> B.imported_at
+    </select>
+
+    <delete id="deleteTransactions">
+   DELETE
+     FROM TRANSACTIONS  A
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.id IN
+    <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </delete>
+
+    <update id="markUndone">
+   UPDATE IMPORT_BATCH  A
+      SET status    = 'undone'
+        , undone_at = now()
+        , undone_by = #{userId}
+    WHERE 1=1
+      AND A.id = #{batchId}
+    </update>
+
+</mapper>

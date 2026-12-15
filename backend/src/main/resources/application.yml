@@ -1,0 +1,38 @@
+# 공통 설정. 비밀값·접속 정보는 환경변수로만 받는다(SPRING_DATASOURCE_URL 등). 설계: 07_시스템아키텍처.md
+spring:
+  application:
+    name: budget-minister
+  threads:
+    virtual:
+      enabled: true
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate # 스키마는 Flyway가 관리
+  flyway:
+    locations: classpath:db/migration
+  session:
+    jdbc:
+      initialize-schema: never # 세션 테이블도 Flyway로 관리
+    timeout: 30d
+
+server:
+  forward-headers-strategy: framework # Tailscale serve(프록시) 뒤에서 동작
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      base-path: /api
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+mybatis:
+  mapper-locations: classpath:mapper/**/*.xml
+  type-handlers-package: io.github.jonghwanwon.budgetminister.infra.persistence.mybatis
+  configuration:
+    map-underscore-to-camel-case: true
+    arg-name-based-constructor-auto-mapping: true
