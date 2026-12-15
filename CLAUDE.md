@@ -45,7 +45,7 @@ Windows에서는 `./gradlew` 대신 `gradlew.bat`.
 
 # 프론트 (frontend/)
 yarn install --immutable
-yarn dev                          # http://localhost:3000, /api/* 는 localhost:8080 으로 프록시
+yarn dev                          # http://127.0.0.1:3000 (이 PC에서만 열림), /api/* 는 localhost:8080 으로 프록시
 yarn test                         # Vitest (설정: vitest.config.mts)
 yarn lint
 yarn build
@@ -137,7 +137,7 @@ LEFT JOIN CATEGORY      B
 - shadcn 부품 추가: `yarn dlx shadcn@4.24.1 add <이름>` → `src/components/ui`. **추가 후 `cn` import가 `@/lib/utils`인지 확인**(CLI가 엉뚱한 npm 패키지 `cn`을 넣은 적이 있음)하고, UI_GUIDE.md 3절대로 `rounded-*`·`shadow-*`·애니메이션을 빼고 높이 44px·테두리 2px로 맞춘다.
 - 공용 조각은 `src/components/kit.tsx`(KPI, 구분 칩, 사람 배지, 막대 목록), 화면별 코드는 `src/features/<화면>/`.
 - **실제 화면과 데모를 나눈다**(결정 2026-12-10): 실제 가계부는 `src/app/(app)/*` + `src/features/<화면>/`(백엔드 API만 사용), 더미 데이터 데모는 `/demo`(`src/app/demo/*` + `src/demo/<화면>/` + `src/mocks/`). 실제 화면 탭에는 백엔드가 준비된 화면만 둔다. 실제 화면에서 `src/mocks`를 import하지 않는다.
-- `src/mocks/`는 데모용 가짜 API(2026-11-01~12-09 더미 데이터, 응답 형태는 06장). 집계는 mocks 안에서만 하고 화면 컴포넌트는 표시만 한다. 화면이 실제로 옮겨 가면 데모 쪽도 정리한다.
+- `src/mocks/`는 데모용 가짜 API(2026-01-01~12-31 더미 데이터, 응답 형태는 06장). 집계는 mocks 안에서만 하고 화면 컴포넌트는 표시만 한다. 화면이 실제로 옮겨 가면 데모 쪽도 정리한다.
 - 서비스 워커는 정적 파일만 캐시하고 `/api/**` 응답은 캐시하지 않는다.
 
 ## 도메인 핵심 (자세한 건 02장)
