@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import type { RecurringRow } from "@/api/types";
 import { AppHeader } from "@/components/AppHeader";
 import {
   BarList,
@@ -11,12 +12,14 @@ import {
   KeptText,
   KpiRow,
   KpiSummary,
+  ledgerRowCols,
   MemberBadge,
   Meter,
   NatureChip,
   RateLine,
+  RecurringLine,
+  RecurringStatusChip,
   SectionTitle,
-  SharedMark,
   yearHeadline,
 } from "@/components/kit";
 import { TopTabs } from "@/components/TopTabs";
@@ -35,6 +38,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
 import { man, pct, signedMan, won } from "@/lib/money";
+import { cn } from "@/lib/utils";
 
 // 공통 UI 살아 있는 견본. 규칙 설명은 frontend/UI_GUIDE.md, 여기서는 실제 모양을 확인한다.
 // 새 공통 부품을 만들거나 바꾸면 이 화면에도 견본을 추가한다.
@@ -59,6 +63,21 @@ const GUIDE_GROUPS: [string, string[]][] = [
 ];
 const GUIDE_CATEGORIES = GUIDE_GROUPS.flatMap(([g, cs]) => cs.map((c) => ({ value: `${g}/${c}`, label: `${g} › ${c}`, group: g })));
 
+const GUIDE_ROWS = [
+  { time: "10:17", who: "철수", desc: "CGV", meta: "문화생활비 › 영화/관람 · 현대카드", nature: "variable", amount: 26_840 },
+  { time: "09:40", who: "영희", desc: "파킹통장", meta: "저축성지출 › 비상금 · 카카오페이", nature: "saving", amount: 300_000 },
+  { time: "09:30", who: "철수", desc: "적금 납입", meta: "저축성지출 › 예/적금 · KB 입출금통장", nature: "saving", amount: 1_000_000 },
+  { time: "08:00", who: "철수", desc: "아파트관리비", meta: "주거비 › 관리비 · KB 입출금통장", nature: "fixed", amount: 245_000 },
+] as const;
+
+const GUIDE_RECURRING: RecurringRow[] = [
+  { itemId: "g1", name: "주택담보대출 원리금", memberId: "m1", mine: true, nature: "fixed", dayOfMonth: 1, installment: null, expectedAmount: 1_850_000, actualAmount: 1_850_000, status: "paid" },
+  { itemId: "g2", name: "아파트 관리비", memberId: "m1", mine: true, nature: "fixed", dayOfMonth: 5, installment: null, expectedAmount: 220_000, actualAmount: 245_000, status: "amount_diff" },
+  { itemId: "g3", name: "노트북 할부", memberId: "m1", mine: true, nature: "fixed", dayOfMonth: 12, installment: { current: 7, total: 10, last: false }, expectedAmount: 150_000, actualAmount: 150_000, status: "paid" },
+  { itemId: "g4", name: "KT", memberId: "m2", mine: false, nature: "fixed", dayOfMonth: 15, installment: null, expectedAmount: 58_000, actualAmount: null, status: "missed" },
+  { itemId: "g5", name: "파킹통장", memberId: "m2", mine: false, nature: "saving", dayOfMonth: 26, installment: null, expectedAmount: 300_000, actualAmount: null, status: "pending" },
+];
+
 /** 목차 — Spec의 id와 맞춘다 */
 const SECTIONS: [string, string][] = [
   ["frame", "화면 틀"],
@@ -71,6 +90,7 @@ const SECTIONS: [string, string][] = [
   ["choose", "고르기"],
   ["badge", "배지·칩"],
   ["numbers", "숫자 조각"],
+  ["rows", "목록 줄"],
   ["money", "적자·비율 문구"],
   ["table", "표"],
   ["state", "상태"],
@@ -370,8 +390,11 @@ export function GuideView() {
           <NatureChip nature="income" />
           <MemberBadge name="철수" primary />
           <MemberBadge name="영희" />
-          <SharedMark shared />
-          <SharedMark shared={false} />
+          <RecurringStatusChip status="paid" />
+          <RecurringStatusChip status="amount_diff" />
+          <RecurringStatusChip status="missed" />
+          <RecurringStatusChip status="pending" />
+          <RecurringStatusChip status="skipped" />
           <Badge variant="signal">분류 필요</Badge>
           <Badge variant="alert">45,000 초과</Badge>
           <Badge variant="muted">(나감)</Badge>
@@ -438,6 +461,41 @@ export function GuideView() {
             </div>
           </div>
         </div>
+      </Spec>
+
+      <Spec id="rows" title="목록 줄" note="칩·배지는 글 흐름 안에 넣지 않고 같은 폭의 고정 칸에 — 위아래 줄의 칩이 한 줄로 선다">
+        <p className="mb-2 text-[13px] text-mut">내역 줄(ledgerRowCols): [시간] [사람·그룹 화면만] 내용(아래: 분류 · 결제수단) [구분] 금액 — 좁으면 시간 칸을 뺀다</p>
+        <div className="mb-8">
+          {GUIDE_ROWS.map((r) => (
+            <div key={r.desc} className={cn("grid min-h-11 items-center gap-2.5 border-b border-grey py-2", ledgerRowCols(true))}>
+              <span className="num hidden text-[13px] text-mut sm:block">{r.time}</span>
+              <span className="flex">
+                <MemberBadge name={r.who} primary={r.who === "철수"} />
+              </span>
+              <span className="min-w-0">
+                <b className="block truncate font-medium">{r.desc}</b>
+                <small className="block truncate text-xs text-mut">{r.meta}</small>
+              </span>
+              <span className="flex justify-end">
+                <NatureChip nature={r.nature} />
+              </span>
+              <b className={cn("num text-right", r.nature === "variable" && "text-signal")}>−{won(r.amount)}</b>
+            </div>
+          ))}
+        </div>
+        <p className="mb-2 text-[13px] text-mut">
+          출금 확인 줄(RecurringLine): 출금일 [사람] 이름(아래: 회차) [구분] 금액(아래: 예상과 차이) [상태] — 좁으면 상태 칩이 금액 아래로
+        </p>
+        <ul>
+          {GUIDE_RECURRING.map((r) => (
+            <RecurringLine key={r.itemId} row={r} memberName={r.mine ? "철수" : "영희"} />
+          ))}
+        </ul>
+        <ul className="mt-3 grid gap-1 text-[13px] text-mut">
+          <li>보조 정보(분류·결제수단·회차·차액·환불·할인)는 칩 뒤에 붙이지 않고 이름이나 금액 아래 작은 글씨로.</li>
+          <li>구분 칩은 수입 줄에만 비워 두고, 칸 자체는 항상 남겨 정렬을 지킨다. 금액 빨강은 변동지출에만.</li>
+          <li>상태 칩은 모두 같은 폭(5.4em). 미출금은 빨강 채움(위험), 금액 다름은 빨간 테두리.</li>
+        </ul>
       </Spec>
 
       <Spec id="money" title="적자·비율 문구" note="음수를 '모았어요'로 읽히게 두지 않는다 · 비율에는 집계 기간을 붙인다">

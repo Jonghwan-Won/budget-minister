@@ -1,8 +1,8 @@
 // 화면 공용 조각 — 스위스 시간표 스타일 (04_화면설계서.md 7절)
-import type { IncomeSource, Nature } from "@/api/types";
+import type { IncomeSource, Nature, RecurringRow, RecurringStatus } from "@/api/types";
 import { Clip } from "@/components/clip";
 import { Badge, type badgeVariants } from "@/components/ui/badge";
-import { NATURE_LABEL } from "@/lib/labels";
+import { NATURE_LABEL, RECURRING_LABEL } from "@/lib/labels";
 import { m1, man, pct, won } from "@/lib/money";
 import type { VariantProps } from "class-variance-authority";
 
@@ -336,8 +336,84 @@ export function RateLine({
   );
 }
 
-/** 개인 화면에서 "그룹에 반영"된 내역 표시 */
-export function SharedMark({ shared }: { shared: boolean }) {
-  if (!shared) return <span className="text-[11px] whitespace-nowrap text-mut">개인</span>;
-  return <span className="inline-block border border-grey px-1 text-[11px] whitespace-nowrap text-mut">그룹</span>;
+/*
+ * 목록 줄 칸 규칙(UI_GUIDE "목록의 칩은 고정 칸"): 칩·배지를 글 흐름 안에 넣지 않고 같은 폭의 칸에 둬서
+ * 위아래 줄의 칩이 한 줄로 서게 한다. 보조 정보(분류·회차·차액)는 이름·금액 아래 작은 글씨로.
+ */
+
+/**
+ * 내역 한 줄의 칸: [시간] [사람] 내용 [구분] 금액. 좁은 화면에서는 시간 칸을 뺀다.
+ * member = 그룹 화면(사람 배지 칸 있음). Tailwind가 클래스를 찾을 수 있게 문자열을 통째로 둔다.
+ */
+export function ledgerRowCols(member = false): string {
+  return member
+    ? "grid-cols-[3.2em_minmax(0,1fr)_3.6em_7.2em] sm:grid-cols-[3.6em_3.2em_minmax(0,1fr)_3.6em_7.2em]"
+    : "grid-cols-[minmax(0,1fr)_3.6em_7.2em] sm:grid-cols-[3.6em_minmax(0,1fr)_3.6em_7.2em]";
+}
+
+const RECURRING_BADGE = {
+  paid: "solid",
+  amount_diff: "signal",
+  missed: "alert",
+  pending: "outline",
+  skipped: "muted",
+} as const satisfies Record<RecurringStatus, BadgeProps["variant"]>;
+
+/**
+ * 정기 항목 이번 달 상태 칩. 모두 같은 폭이라 목록에서 왼쪽 끝도 맞는다.
+ * 출금됨 검정 채움 · 금액 다름 빨간 테두리 · 미출금 빨강 채움(위험) · 예정 테두리 · 건너뜀 회색
+ */
+export function RecurringStatusChip({ status }: { status: RecurringStatus }) {
+  return (
+    <Badge variant={RECURRING_BADGE[status]} className="w-[5.4em]">
+      {RECURRING_LABEL[status]}
+    </Badge>
+  );
+}
+
+/**
+ * 고정지출 출금 확인 한 줄: 출금일 [사람] 이름(아래: 회차) [구분] 금액(아래: 예상과 차이) [상태].
+ * 좁은 화면에서는 상태 칩을 금액 아래로 내린다(그 칸도 폭 고정 — 줄마다 칩 위치가 같게). memberName이 있으면 그룹 화면(사람 칸 있음).
+ */
+export function RecurringLine({ row, memberName }: { row: RecurringRow; memberName?: string }) {
+  const amount = row.actualAmount ?? row.expectedAmount;
+  const diff = row.status === "amount_diff" && row.actualAmount !== null ? row.actualAmount - row.expectedAmount : 0;
+  const member = memberName !== undefined;
+  return (
+    <li
+      className={cn(
+        "grid items-center gap-x-2.5 border-b border-grey py-2 text-sm",
+        member
+          ? "grid-cols-[2.6em_3.2em_minmax(0,1fr)_3.6em_7.2em] sm:grid-cols-[2.6em_3.2em_minmax(0,1fr)_3.6em_6.6em_5.4em]"
+          : "grid-cols-[2.6em_minmax(0,1fr)_3.6em_7.2em] sm:grid-cols-[2.6em_minmax(0,1fr)_3.6em_6.6em_5.4em]",
+      )}
+    >
+      <span className="num text-mut">{row.dayOfMonth}일</span>
+      {member && <MemberBadge name={memberName} primary={row.mine} />}
+      <span className="min-w-0">
+        <span className="block">{row.name}</span>
+        {row.installment && (
+          <small className="block text-xs text-mut">
+            {row.installment.last ? "마지막 회차" : `${row.installment.current}/${row.installment.total}회`}
+          </small>
+        )}
+      </span>
+      <span className="flex justify-end">
+        <NatureChip nature={row.nature} />
+      </span>
+      <span className="grid justify-items-end gap-1 sm:contents">
+        <span className="num text-right">
+          {won(amount)}
+          {diff !== 0 && (
+            <small className="block text-[11px] text-signal">
+              예상보다 {diff > 0 ? "▲" : "▼"} {won(Math.abs(diff))}
+            </small>
+          )}
+        </span>
+        <span className="flex justify-end">
+          <RecurringStatusChip status={row.status} />
+        </span>
+      </span>
+    </li>
+  );
 }

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import type { Transaction } from "@/api/types";
 import { ALL, MemberSelect, MonthSelect } from "@/components/filters";
-import { MemberBadge, NatureChip, SharedMark } from "@/components/kit";
+import { ledgerRowCols, MemberBadge, NatureChip } from "@/components/kit";
 import { UnmappedNotice, useLedgerScope } from "@/components/ledger-scope";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -137,54 +137,50 @@ export function LedgerView() {
 }
 
 function Row({ t, scope, memberName, onOpen }: { t: Transaction; scope: "me" | "group"; memberName: string; onOpen: () => void }) {
-  const sign = t.kind === "income" ? "+" : t.kind === "transfer" ? "" : t.amount < 0 ? "+" : "−";
+  const transfer = t.kind === "transfer";
+  const sign = t.kind === "income" ? "+" : transfer ? "" : t.amount < 0 ? "+" : "−";
   const unmapped = t.category?.id === "unmapped";
   return (
     <button
       type="button"
       onClick={onOpen}
+      aria-label={`${t.description} 보기`}
       className={cn(
-        "grid w-full items-center gap-2.5 border-b border-grey py-2 text-left",
-        scope === "group" ? "grid-cols-[3.6em_3.2em_minmax(0,1fr)_auto]" : "grid-cols-[3.6em_minmax(0,1fr)_auto]",
+        // 칸 고정(kit ledgerRowCols): [시간] [사람] 내용 [구분] 금액 — 칩이 줄마다 같은 자리에 선다
+        "grid min-h-11 w-full cursor-pointer items-center gap-2.5 border-b border-grey py-2 text-left hover:bg-soft focus-visible:outline-3 focus-visible:outline-ring",
+        ledgerRowCols(scope === "group"),
+        transfer && "text-mut",
       )}
     >
-      <span className="num text-[13px] text-mut">{t.time.slice(0, 5)}</span>
-      {scope === "group" && <MemberBadge name={memberName} primary={t.mine} />}
-      <span>
+      <span className="num hidden text-[13px] text-mut sm:block">{t.time.slice(0, 5)}</span>
+      {scope === "group" && (
+        <span className="flex">
+          <MemberBadge name={memberName} primary={t.mine} />
+        </span>
+      )}
+      <span className="min-w-0">
         <b className="block truncate font-medium">{t.description}</b>
-        <small className="text-xs text-mut">
+        <small className="block truncate text-xs text-mut">
           {t.category ? (
             <span className={cn(unmapped && "font-bold text-signal")}>{unmapped ? "미분류" : `${t.category.groupName} › ${t.category.name}`}</span>
           ) : (
             t.excludeReason
-          )}{" "}
-          · {t.paymentMethod}
-          {(t.nature === "fixed" || t.nature === "saving") && (
-            <>
-              {" "}
-              · <NatureChip nature={t.nature} />
-            </>
           )}
-          {scope === "me" && (
-            <>
-              {" "}
-              · <SharedMark shared={t.sharedToGroup} />
-            </>
-          )}
+          {" · "}
+          {t.paymentMethod}
+          {scope === "me" && (t.sharedToGroup ? " · 그룹에 반영" : " · 개인만")}
         </small>
       </span>
-      <span
-        className={cn(
-          "num text-right font-bold",
-          t.kind === "transfer" && "font-medium text-mut",
-          (t.nature === "variable" || t.nature === "fixed") && t.amount > 0 && "text-signal",
-        )}
-      >
-        {sign}
-        {won(Math.abs(t.amount))}
-        {t.amount < 0 && " 환불"}
-        {t.discount > 0 && <small className="block text-[11px] font-normal text-mut">할인 {won(t.discount)}</small>}
-        {t.kind === "transfer" && <small className="block text-[11px] font-normal">집계 제외</small>}
+      <span className="flex justify-end">{t.nature && t.kind !== "income" && <NatureChip nature={t.nature} />}</span>
+      <span className="num text-right">
+        {/* 빨강은 변동지출에만(UI_GUIDE 빨강 쓰는 법) */}
+        <b className={cn("font-bold", transfer && "font-medium", t.nature === "variable" && t.amount > 0 && "text-signal")}>
+          {sign}
+          {won(Math.abs(t.amount))}
+        </b>
+        {t.amount < 0 && <small className="block text-[11px] text-mut">환불</small>}
+        {t.discount > 0 && <small className="block text-[11px] text-mut">할인 {won(t.discount)}</small>}
+        {transfer && <small className="block text-[11px]">집계 제외</small>}
       </span>
     </button>
   );

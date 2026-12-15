@@ -1,24 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { RecurringStatus } from "@/api/types";
 import { ALL, MemberSelect, MonthSelect } from "@/components/filters";
-import { BudgetLeft, DiffAmount, KeptText, KpiRow, MemberBadge, Meter, monthPeriod, NatureChip, RateLine, SectionTitle } from "@/components/kit";
+import { BudgetLeft, DiffAmount, KeptText, KpiRow, Meter, monthPeriod, NatureChip, RateLine, RecurringLine, SectionTitle } from "@/components/kit";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { RECURRING_LABEL, WEEKDAYS } from "@/lib/labels";
+import { WEEKDAYS } from "@/lib/labels";
 import { m1, man, won } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { UnmappedNotice, useLedgerScope } from "@/components/ledger-scope";
 import { getMembers, getMonthlyReport, getPeriods } from "@/mocks/api";
-
-const STATUS_STYLE: Record<RecurringStatus, string> = {
-  paid: "bg-ink text-background border-ink",
-  amount_diff: "border-signal text-signal",
-  missed: "border-signal text-signal",
-  pending: "border-line",
-  skipped: "border-grey text-mut",
-};
 
 // SCR-20 월간 (04_화면설계서.md 3절)
 export function MonthView() {
@@ -66,7 +57,7 @@ export function MonthView() {
         </span>
       </RateLine>
 
-      <div className="mb-8 grid gap-8 md:grid-cols-2">
+      <div className="mb-8 grid gap-8 lg:grid-cols-2">
         <section>
           <SectionTitle>변동지출 달력</SectionTitle>
           <div className="grid grid-cols-7 gap-[3px]">
@@ -160,33 +151,7 @@ export function MonthView() {
           </div>
           <ul>
             {report.recurring.items.map((r) => (
-              <li
-                key={r.itemId}
-                className="grid grid-cols-[2.6em_minmax(0,1fr)_auto_auto] items-center gap-2.5 border-b border-grey py-2 text-sm"
-              >
-                <span className="num text-mut">{r.dayOfMonth}일</span>
-                <span className="flex flex-wrap items-center gap-1.5">
-                  {r.memberId && <MemberBadge name={memberName(r.memberId)} primary={r.mine} />}
-                  {r.name}
-                  <NatureChip nature={r.nature} />
-                  {r.installment && (
-                    <span className="text-xs text-mut">
-                      {r.installment.last ? "마지막 회차" : `${r.installment.current}/${r.installment.total}회`}
-                    </span>
-                  )}
-                </span>
-                <span className="num text-right">
-                  {won(r.actualAmount ?? r.expectedAmount)}
-                  {r.status === "amount_diff" && r.actualAmount !== null && (
-                    <div className="text-[11px] text-signal">
-                      예상보다 {r.actualAmount > r.expectedAmount ? "▲" : "▼"} {won(Math.abs(r.actualAmount - r.expectedAmount))}원
-                    </div>
-                  )}
-                </span>
-                <span className={cn("border-2 px-1.5 py-0.5 text-xs font-bold whitespace-nowrap", STATUS_STYLE[r.status])}>
-                  {RECURRING_LABEL[r.status]}
-                </span>
-              </li>
+              <RecurringLine key={r.itemId} row={r} memberName={r.memberId ? memberName(r.memberId) : undefined} />
             ))}
           </ul>
           {report.recurring.unregistered.length > 0 && (
@@ -196,11 +161,11 @@ export function MonthView() {
               </summary>
               <ul className="pb-2">
                 {report.recurring.unregistered.map((u) => (
-                  <li key={u.transactionId} className="flex items-center justify-between gap-2 py-1 text-sm">
-                    <span>
-                      <NatureChip nature={u.nature} /> {u.description}
-                    </span>
-                    <span className="num">{won(u.amount)}</span>
+                  // 칸 고정: [구분] 내용 금액
+                  <li key={u.transactionId} className="grid grid-cols-[3.6em_minmax(0,1fr)_auto] items-center gap-2.5 py-1 text-sm">
+                    <NatureChip nature={u.nature} />
+                    <span className="truncate">{u.description}</span>
+                    <span className="num text-right">{won(u.amount)}</span>
                   </li>
                 ))}
               </ul>
