@@ -48,6 +48,13 @@
 - 폭 360px에서 가로 스크롤이 생기지 않게. 넓은 표는 600px 이하에서 행을 세로 카드로.
 - 컨트롤 테두리·포커스: 포커스 외곽선은 검정(`--ring` = `--ink`).
 
+### 목록의 칩은 고정 칸
+- 칩·배지(구분·사람·상태)는 **글 흐름 안에 넣지 않고** 같은 폭의 칸에 둔다. 위아래 줄의 칩이 한 줄로 서야 한다.
+- 보조 정보(분류·결제수단·회차·예상과 차이·환불·할인)는 칩 뒤가 아니라 **이름이나 금액 아래 작은 글씨**로.
+- 칸이 비는 줄(수입 줄의 구분 칩 등)도 칸은 남겨 정렬을 지킨다.
+- 내역 줄: `ledgerRowCols(member)` — `[시간 3.6em] [사람 3.2em·그룹만] 내용 [구분 3.6em] 금액 7.2em`, 좁으면 시간 칸을 뺀다.
+- 출금 확인 줄: `RecurringLine` — `출금일 [사람] 이름 [구분] 금액 [상태 5.4em]`, 좁으면 상태 칩을 금액 아래로.
+
 ### 줄바꿈·모바일
 - 전역 `body`에 `word-break: keep-all` + `overflow-wrap: break-word`: 한글은 띄어쓰기 단위로만 줄을 바꾸고, 너무 긴 낱말만 쪼갠다. 한 글자씩 내려가는 일이 없게.
 - 배지·"그룹/개인"·단계 이름처럼 짧은 표시는 `whitespace-nowrap`.
@@ -81,7 +88,7 @@
 ## 5. 폴더와 이름
 ```
 src/components/ui/      공통 부품(shadcn 기반 + 직접 만든 범용 부품). 파일 kebab-case, export PascalCase
-src/components/kit.tsx  가계부 전용 표시 조각(KpiRow, NatureChip, MemberBadge, BarList, Meter …)
+src/components/kit.tsx  가계부 전용 표시 조각(KpiRow, NatureChip, MemberBadge, BarList, Meter, RecurringLine …)
 src/components/*.tsx    앱 틀(AppHeader, TopTabs, ledger-scope, filters)
 src/features/<화면>/    화면 전용 코드. 다른 화면에서 쓰게 되면 ui/ 또는 kit으로 올린다
 ```
@@ -119,7 +126,9 @@ src/features/<화면>/    화면 전용 코드. 다른 화면에서 쓰게 되�
 | 부품 | 언제 |
 |---|---|
 | `Badge` | 짧은 상태 표시. `solid`·`outline`·`signal`(주의 글자)·`alert`(빨강 채움 — 예산 초과 같은 위험)·`fixed`·`muted`. 누르는 용도 아님 |
-| `NatureChip` · `MemberBadge` · `SharedMark` | 구분·사람·공유 표시 (Badge 기반) |
+| `NatureChip` · `MemberBadge` | 구분·사람 표시 (Badge 기반). 개인 화면의 공유 여부는 칩이 아니라 분류 줄 끝 글자("그룹에 반영" / "개인만") |
+| `RecurringStatusChip` | 정기 항목 이번 달 상태. 출금됨 `solid` · 금액 다름 `signal` · 미출금 `alert`(위험) · 예정 `outline` · 건너뜀 `muted`, 모두 같은 폭 |
+| `ledgerRowCols()` · `RecurringLine` | 목록 줄 칸 규칙(위 "목록의 칩은 고정 칸"). 데모와 실제 화면이 같이 쓴다 |
 | `AppHeader` | 화면 맨 위 틀(실제·데모·가이드 공용). 제목(누르면 `home`, 기본 `/`) + 정보 조각(`meta`, ·로 이음) + 오른쪽 버튼(`actions`, `size="sm"`) + 아래 탭(children). UI 가이드 바로가기는 개발 서버에서만 |
 | `TopTabs` | 화면 이동 탭. `short`로 모바일 짧은 이름, 넘치면 끝 흐림 |
 | `KpiSummary` | 한 달 요약(월간). 큰 숫자 셋 수입 / 지출(고정 + 변동) / 모은 돈(저축성 + 잔액)과 그 아래 구성(수입은 출처별). 모은 돈이 음수면 이름이 "적자", 값에 − |
