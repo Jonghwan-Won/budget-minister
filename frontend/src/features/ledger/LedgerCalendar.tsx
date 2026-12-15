@@ -170,7 +170,7 @@ export function LedgerCalendar({
               aria-current={c.date === focus ? "date" : undefined}
               className={cn(
                 // 넓은 화면에선 칸이 납작해 보이지 않게 조금 더 높게
-                "flex min-h-[52px] min-w-0 cursor-pointer flex-col p-1 text-left hover:outline-2 hover:-outline-offset-2 hover:outline-signal focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-ring disabled:cursor-default disabled:hover:outline-0 md:min-h-[64px] lg:min-h-[72px]",
+                "flex min-h-[52px] min-w-0 cursor-pointer flex-col p-1 text-left hover:outline-2 hover:-outline-offset-2 hover:outline-ink focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-ring disabled:cursor-default disabled:hover:outline-0 md:min-h-[64px] lg:min-h-[72px]",
                 c.noSpend ? "bg-background outline-2 -outline-offset-2 outline-ink" : "bg-soft",
                 (c.future || !datesWithItems.has(c.date)) && "opacity-40",
               )}

@@ -4,7 +4,8 @@
 // 로그인한 사람은 철수로 고정한다.
 import type { GroupType, Member, Nature, RecurringItem, SavedView } from "@/api/types";
 
-export const TODAY = "2026-12-09";
+/** 데모의 "오늘": 한 해 전체를 다 보여 주려고 연말로 둔다 */
+export const TODAY = "2026-12-31";
 
 export const USERS = {
   cs: { id: "u-cs", name: "철수", email: "chulsoo@example.com" },

@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo } from "react";
-import { BarList, KpiRow, SectionTitle } from "@/components/kit";
+import { BarList, KpiRow, RateLine, SectionTitle, yearHeadline, yearPeriod } from "@/components/kit";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { m1, man } from "@/lib/money";
+import { m1, man, signedMan } from "@/lib/money";
 import { ChartLegend as Legend, MonthChart } from "@/components/month-chart";
 import { cn } from "@/lib/utils";
 import { UnmappedNotice, useLedgerScope } from "@/components/ledger-scope";
@@ -27,20 +27,25 @@ export function ReportView() {
         </span>
       </div>
       <h2 className="mb-[18px] max-w-[28em] text-[clamp(24px,3.6vw,36px)] leading-tight font-black text-balance">
-        {report.year}년, 한 달에 평균 {man(report.headline.avgConsumption)} 쓰고 {man(report.headline.avgKept)}씩 모았어요.
+        {yearHeadline(report.headline.avgConsumption, report.headline.avgKept)}
       </h2>
       <KpiRow
         items={[
           { label: "수입", value: man(t.income) },
           { label: "저축성지출", value: man(t.saving) },
           { label: "소비성지출", value: man(t.fixed + t.variable), tone: "red" },
-          { label: "잔액", value: man(t.balance), tone: t.balance < 0 ? "red" : undefined },
+          { label: t.balance < 0 ? "잔액 (적자)" : "잔액", value: t.balance < 0 ? signedMan(t.balance) : man(t.balance), tone: t.balance < 0 ? "red" : undefined },
           { label: "목표 달성", value: `${report.goalHit.hit}/${report.goalHit.of}개월` },
         ]}
       />
-      <p className="-mt-4 mb-6 text-[13px] text-mut">
-        저축비율 {(t.savingRate * 100).toFixed(1)}% · 소비비율 {(t.consumptionRate * 100).toFixed(1)}%
-      </p>
+      <RateLine
+        className="-mt-4 mb-6"
+        period={yearPeriod(report.months)}
+        income={t.income}
+        savingRate={t.savingRate}
+        consumptionRate={t.consumptionRate}
+        digits={1}
+      />
 
       <div className="mt-5 mb-1.5 flex flex-wrap gap-4 text-[13px] text-mut">
         <Legend color="var(--grey)" label="수입" />
@@ -96,7 +101,7 @@ export function ReportView() {
                 ? `남은 ${report.projection.monthsLeft}개월도 지금처럼 모으면 연말까지 모은 돈`
                 : `${report.year}년 모은 돈`}
             </div>
-            <div className="num text-[clamp(28px,4vw,44px)] leading-tight font-extrabold">{man(report.projection.yearEnd)}</div>
+            <div className="num text-[clamp(28px,4vw,44px)] leading-tight font-extrabold">{report.projection.yearEnd < 0 ? signedMan(report.projection.yearEnd) : man(report.projection.yearEnd)}</div>
             <ul className="mt-3.5">
               {[
                 ["지금부터 1년 뒤 추가로", report.projection.plus1y],
@@ -106,11 +111,11 @@ export function ReportView() {
               ].map(([label, v]) => (
                 <li key={label as string} className="flex justify-between gap-2.5 border-t border-background/30 py-1.5">
                   <span>{label}</span>
-                  <span className="num">+{man(v as number)}</span>
+                  <span className="num">{signedMan(v as number)}</span>
                 </li>
               ))}
             </ul>
-            <div className="mt-2.5 text-[13px] opacity-75">월 평균 모은 돈 {man(report.headline.avgKept)} 기준 (급여 들어온 달만 평균)</div>
+            <div className="mt-2.5 text-[13px] opacity-75">월 평균 {report.headline.avgKept < 0 ? `적자 ${man(-report.headline.avgKept)}` : `모은 돈 ${man(report.headline.avgKept)}`} 기준 (급여 들어온 달만 평균)</div>
           </div>
         </section>
       </div>

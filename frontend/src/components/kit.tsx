@@ -1,12 +1,14 @@
 // 화면 공용 조각 — 스위스 시간표 스타일 (04_화면설계서.md 7절)
 import type { IncomeSource, Nature } from "@/api/types";
+import { Clip } from "@/components/clip";
 import { Badge, type badgeVariants } from "@/components/ui/badge";
 import { NATURE_LABEL } from "@/lib/labels";
-import { m1, man, won } from "@/lib/money";
+import { m1, man, pct, won } from "@/lib/money";
 import type { VariantProps } from "class-variance-authority";
 
-type BadgeProps = VariantProps<typeof badgeVariants>;
 import { cn } from "@/lib/utils";
+
+type BadgeProps = VariantProps<typeof badgeVariants>;
 
 export function KpiRow({ items, cols = 5 }: { items: { label: string; value: string; tone?: "red" | "ink" }[]; cols?: number }) {
   return (
@@ -15,7 +17,8 @@ export function KpiRow({ items, cols = 5 }: { items: { label: string; value: str
       style={{ "--cols": cols } as React.CSSProperties}
     >
       {items.map((it) => (
-        <div key={it.label} className="py-3 pr-3">
+        // 모바일 2칸에서 개수가 홀수면 마지막 칸이 비지 않게 두 칸 폭으로
+        <div key={it.label} className="py-3 pr-3 max-md:[&:last-child:nth-child(odd)]:col-span-2">
           <span className="text-[13px] text-mut">{it.label}</span>
           <b className={cn("num block text-[clamp(20px,3vw,34px)] leading-tight", it.tone === "red" && "text-signal")}>{it.value}</b>
         </div>
@@ -64,8 +67,9 @@ export function KpiSummary({
         {hasSettlement && <KpiPart label="실제 부담 (정산·분담 제외)" value={won(k.realConsumption)} strong />}
       </KpiCell>
       <KpiCell
-        label="모은 돈"
-        value={won(k.kept)}
+        // 모은 돈이 음수면 "적자"로 바꿔 부르고 빼기 기호를 붙인다(색만으로 구분하지 않게)
+        label={k.kept < 0 ? "적자" : "모은 돈"}
+        value={k.kept < 0 ? `−${won(-k.kept)}` : won(k.kept)}
         tone={k.kept < 0 ? "red" : undefined}
         badge={
           goal && (
@@ -76,7 +80,7 @@ export function KpiSummary({
         }
       >
         <KpiPart label="저축성지출" value={won(k.saving)} />
-        <KpiPart label="잔액" value={won(k.balance)} tone={k.balance < 0 ? "red" : undefined} />
+        <KpiPart label="잔액" value={k.balance < 0 ? `−${won(-k.balance)}` : won(k.balance)} tone={k.balance < 0 ? "red" : undefined} />
       </KpiCell>
     </div>
   );
@@ -110,7 +114,7 @@ function KpiCell({
 function KpiPart({ label, value, tone, strong }: { label: string; value: string; tone?: "red"; strong?: boolean }) {
   return (
     <div className={cn("flex justify-between gap-3 text-sm", strong && "mt-1 border-t border-dashed border-grey pt-1")}>
-      <span className="truncate text-mut">{label}</span>
+      <Clip className="text-mut">{label}</Clip>
       <b className={cn("num", tone === "red" && "text-signal")}>{value}</b>
     </div>
   );
@@ -214,7 +218,7 @@ export function BarList({ rows, color = "var(--red)", format }: { rows: { label:
     <div>
       {rows.map((r) => (
         <div key={r.label} className="grid grid-cols-[7.5em_minmax(0,1fr)_5.5em] items-center gap-2.5 py-1 text-sm">
-          <span className="truncate">{r.label}</span>
+          <Clip>{r.label}</Clip>
           <span className="h-3.5 bg-soft">
             <i className="block h-full" style={{ width: `${(r.amount / max) * 100}%`, background: color }} />
           </span>
@@ -225,16 +229,115 @@ export function BarList({ rows, color = "var(--red)", format }: { rows: { label:
   );
 }
 
+/** 진행 막대(예산 대비 등). 100% 안이면 검정, 넘으면 빨강 — 빨강은 "넘었다"는 뜻으로만 쓴다 */
 export function Meter({ ratio }: { ratio: number }) {
   return (
     <div className="mt-1 h-2 bg-soft">
-      <i className="block h-full bg-signal" style={{ width: `${Math.min(100, Math.max(0, ratio * 100))}%` }} />
+      <i className={cn("block h-full", ratio > 1 ? "bg-signal" : "bg-ink")} style={{ width: `${Math.min(100, Math.max(0, ratio * 100))}%` }} />
+    </div>
+  );
+}
+
+/** 남은 예산 칸: 예산이 없으면 "–", 남았으면 금액, 넘었으면 빨간 배지 "N 초과" */
+export function BudgetLeft({ budget, remaining }: { budget: number; remaining: number }) {
+  if (!budget) return <span className="num">–</span>;
+  if (remaining >= 0) return <span className="num">{won(remaining)}</span>;
+  return (
+    <Badge variant="alert">
+      <span className="num">{won(-remaining)}</span> 초과
+    </Badge>
+  );
+}
+
+/** 모은 돈 짧은 표시(문장·보조 줄용): 음수면 "적자 −N" */
+export function KeptText({ kept, format = man }: { kept: number; format?: (n: number) => string }) {
+  if (kept < 0)
+    return (
+      <span>
+        적자 <b className="num text-signal">−{format(-kept)}</b>
+      </span>
+    );
+  return (
+    <span>
+      모은 돈 <b className="num">{format(kept)}</b>
+    </span>
+  );
+}
+
+/** 연간 헤드라인 문장. 평균 모은 돈이 음수면 적자 문장으로 바꾼다("−86만원씩 모았어요"가 되지 않게) */
+export function yearHeadline(avgConsumption: number, avgKept: number): string {
+  if (avgKept < 0) return `한 달에 평균 ${man(avgConsumption)} 쓰고, 평균 ${man(-avgKept)}씩 적자가 났어요.`;
+  return `한 달에 평균 ${man(avgConsumption)} 쓰고 ${man(avgKept)}씩 모았어요.`;
+}
+
+/** 월간 집계 기간 문구: 달력의 지난 날(future 아님)로 정한다. 예) "12월 1~15일 집계(오늘까지)" */
+export function monthPeriod(month: string, calendar: { date: string; future: boolean }[]): string {
+  const m = Number(month.slice(5));
+  const done = calendar.filter((c) => !c.future);
+  if (done.length === 0) return `${m}월 · 아직 집계 전`;
+  if (done.length === calendar.length) return `${m}월 전체 집계`;
+  return `${m}월 1~${Number(done[done.length - 1].date.slice(8))}일 집계(오늘까지)`;
+}
+
+/** 연간 집계 기간 문구: 내역이 있는 달의 처음~끝. 예) "1~12월 집계" */
+export function yearPeriod(months: { month: number; hasData: boolean }[]): string {
+  const has = months.filter((m) => m.hasData).map((m) => m.month);
+  if (has.length === 0) return "아직 집계 전";
+  return has.length === 1 ? `${has[0]}월만 집계` : `${has[0]}~${has[has.length - 1]}월 집계`;
+}
+
+/**
+ * 비율 줄: 집계 기간 + 수입 대비 저축·소비(서버 값). 수입이 없으면 비율 대신 안내,
+ * 쓴 돈이 수입의 1.5배를 넘으면(월초·일부 기간만 가져온 경우 등) 왜 크게 나오는지 한 줄 덧붙인다.
+ * children에는 같은 줄에 둘 다른 값(무지출 N일 등)을 넣는다.
+ */
+export function RateLine({
+  period,
+  income,
+  savingRate,
+  consumptionRate,
+  digits = 0,
+  note,
+  className,
+  children,
+}: {
+  period: string;
+  income: number;
+  savingRate: number;
+  consumptionRate: number;
+  digits?: number;
+  /** 비율 기준 설명(정산 제외 등) */
+  note?: string;
+  className?: string;
+  children?: React.ReactNode;
+}) {
+  const hasIncome = income > 0;
+  return (
+    <div className={cn("flex flex-wrap gap-x-5 gap-y-1.5 border-t border-grey pt-2.5 text-sm", className)}>
+      <span className="text-mut">{period}</span>
+      {hasIncome ? (
+        <>
+          <span>
+            수입 대비 저축 <b className="num">{pct(savingRate, digits)}</b>
+          </span>
+          <span>
+            수입 대비 소비 <b className="num">{pct(consumptionRate, digits)}</b>
+          </span>
+        </>
+      ) : (
+        <span className="text-mut">수입이 아직 없어 비율은 계산하지 않았어요</span>
+      )}
+      {children}
+      {hasIncome && note && <span className="text-mut">{note}</span>}
+      {hasIncome && consumptionRate > 1.5 && (
+        <span className="w-full text-[13px] text-mut">급여가 아직 안 들어왔거나 일부 기간만 가져왔다면 비율이 크게 나올 수 있어요.</span>
+      )}
     </div>
   );
 }
 
 /** 개인 화면에서 "그룹에 반영"된 내역 표시 */
 export function SharedMark({ shared }: { shared: boolean }) {
-  if (!shared) return <span className="text-[11px] text-mut">개인</span>;
-  return <span className="border border-grey px-1 text-[11px] text-mut">그룹</span>;
+  if (!shared) return <span className="text-[11px] whitespace-nowrap text-mut">개인</span>;
+  return <span className="inline-block border border-grey px-1 text-[11px] whitespace-nowrap text-mut">그룹</span>;
 }

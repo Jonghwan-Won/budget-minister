@@ -2,8 +2,6 @@ package io.github.jonghwanwon.budgetminister.api;
 
 import io.github.jonghwanwon.budgetminister.application.importing.RuleService;
 import io.github.jonghwanwon.budgetminister.application.importing.RuleService.Saved;
-import io.github.jonghwanwon.budgetminister.application.ledger.CategoryQueryService;
-import io.github.jonghwanwon.budgetminister.application.ledger.CategoryQueryService.CategoryGroupView;
 import io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.RuleMapper.RuleView;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -21,7 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 분류 체계 조회와 분류 규칙 (06_API_명세.md: GET /categories, GET·POST·DELETE /rules) */
+/** 분류 규칙 (06_API_명세.md: GET·POST·DELETE /rules). 분류 체계는 CategoryController */
 @RestController
 @RequestMapping("/api/v1")
 public class RuleController {
@@ -30,16 +28,9 @@ public class RuleController {
             @NotBlank @Size(max = 500) String keyword, String matchType, @NotNull UUID categoryId, String nature) {}
 
     private final RuleService rules;
-    private final CategoryQueryService categories;
 
-    public RuleController(RuleService rules, CategoryQueryService categories) {
+    public RuleController(RuleService rules) {
         this.rules = rules;
-        this.categories = categories;
-    }
-
-    @GetMapping("/categories")
-    public List<CategoryGroupView> categories() {
-        return categories.groups();
     }
 
     @GetMapping("/rules")

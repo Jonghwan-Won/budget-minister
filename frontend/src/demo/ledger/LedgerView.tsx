@@ -40,12 +40,19 @@ export function LedgerView() {
   return (
     <div className="band">
       <UnmappedNotice />
-      <div className="mb-[18px] flex flex-wrap items-center gap-2.5">
+      <div className="mb-3 flex flex-wrap items-center gap-2 sm:mb-[18px] sm:gap-2.5">
         <MonthSelect months={months} value={month} onChange={setMonth} />
         {scope === "group" && <MemberSelect members={members} value={who} onChange={setWho} />}
-        <Input type="search" placeholder="검색 (예: SKT)" aria-label="검색" value={q} onChange={(e) => setQ(e.target.value)} className="w-56" />
+        <Input
+          type="search"
+          placeholder="검색 (예: SKT)"
+          aria-label="검색"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          className="min-w-[8em] flex-1 sm:w-56 sm:flex-none"
+        />
       </div>
-      <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="모아보기">
+      <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="모아보기">
         {views.map((v) => (
           <Button
             key={v.id || "all"}
@@ -60,22 +67,23 @@ export function LedgerView() {
         ))}
       </div>
 
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t-4 border-line py-2.5">
+      {/* 요약 한 줄: 모바일에서는 숫자를 줄여 한두 줄 안에 */}
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t-4 border-line py-2 text-sm sm:gap-x-4 sm:py-2.5 sm:text-base">
         {summary.view ? (
           <>
             <span>
               {views.find((v) => v.id === viewId)?.name} · {summary.view.count}건
             </span>
-            <b className="num text-[clamp(20px,3vw,28px)]">{won(summary.view.total)}</b>
+            <b className="num text-[clamp(18px,3vw,28px)]">{won(summary.view.total)}</b>
           </>
         ) : (
           <>
             <span>수입</span>
-            <b className="num text-[clamp(20px,3vw,28px)]">{won(summary.income)}</b>
+            <b className="num text-[clamp(18px,3vw,28px)]">{won(summary.income)}</b>
             <span>쓴 돈</span>
-            <b className="num text-[clamp(20px,3vw,28px)] text-signal">{won(summary.consumption)}</b>
+            <b className="num text-[clamp(18px,3vw,28px)] text-signal">{won(summary.consumption)}</b>
             <span>저축</span>
-            <b className="num text-[clamp(20px,3vw,28px)]">{won(summary.saving)}</b>
+            <b className="num text-[clamp(18px,3vw,28px)]">{won(summary.saving)}</b>
           </>
         )}
       </div>
@@ -86,7 +94,7 @@ export function LedgerView() {
           <p className="text-[13px] text-mut sm:col-span-2">
             {scope === "group" ? "그룹 화면에서 입력해도 내 가계부에 저장되고, 분류는 내 분류에서 골라요." : "내 가계부에 저장돼요."}
           </p>
-          <Input type="date" aria-label="날짜" defaultValue="2026-12-09" />
+          <Input type="date" aria-label="날짜" defaultValue="2026-12-31" />
           <Input placeholder="분류 (내 분류에서 선택)" aria-label="분류" disabled />
           <Input placeholder="내용" aria-label="내용" />
           <Input type="number" inputMode="numeric" placeholder="금액" aria-label="금액" />

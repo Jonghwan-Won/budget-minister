@@ -95,7 +95,7 @@ export function CategorySelect({
           ))}
           <SelectSeparator />
           <p className="m-0 px-3 py-2 text-xs leading-relaxed whitespace-pre-line text-mut">
-            {"찾는 분류가 없나요?\n새 분류는 항목 관리에서 등록할 수 있어요. (준비 중)"}
+            {"찾는 분류가 없나요?\n새 분류는 항목 관리에서 등록할 수 있어요."}
           </p>
         </SelectContent>
       </Select>

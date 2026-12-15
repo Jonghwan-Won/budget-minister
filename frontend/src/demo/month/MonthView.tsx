@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import type { RecurringStatus } from "@/api/types";
 import { ALL, MemberSelect, MonthSelect } from "@/components/filters";
-import { KpiRow, MemberBadge, Meter, NatureChip, SectionTitle } from "@/components/kit";
+import { BudgetLeft, DiffAmount, KeptText, KpiRow, MemberBadge, Meter, monthPeriod, NatureChip, RateLine, SectionTitle } from "@/components/kit";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { RECURRING_LABEL, WEEKDAYS } from "@/lib/labels";
@@ -47,24 +47,24 @@ export function MonthView() {
           { label: "저축성지출", value: won(kpi.saving) },
           { label: "고정지출", value: won(kpi.fixed) },
           { label: "변동지출", value: won(kpi.variable), tone: "red" },
-          { label: "잔액", value: won(kpi.balance), tone: kpi.balance < 0 ? "red" : undefined },
+          { label: kpi.balance < 0 ? "잔액 (적자)" : "잔액", value: kpi.balance < 0 ? `−${won(-kpi.balance)}` : won(kpi.balance), tone: kpi.balance < 0 ? "red" : undefined },
         ]}
       />
-      <div className="-mt-4 mb-6 flex flex-wrap gap-x-5 gap-y-1.5 border-t border-grey pt-2.5 pb-6 text-sm">
-        <span>
-          저축비율 <b className="num">{Math.round(kpi.savingRate * 100)}%</b>
-        </span>
-        <span>
-          소비비율 <b className="num">{Math.round(kpi.consumptionRate * 100)}%</b>
-        </span>
+      <RateLine
+        className="-mt-4 mb-6 pb-6"
+        period={monthPeriod(month, report.calendar)}
+        income={kpi.income}
+        savingRate={kpi.savingRate}
+        consumptionRate={kpi.consumptionRate}
+      >
         <span>
           무지출 <b className="num">{kpi.noSpendDays}일</b>
         </span>
         <span>
-          모은 돈 <b className="num">{man(kpi.kept)}</b> / 목표 {man(kpi.goal)}{" "}
+          <KeptText kept={kpi.kept} /> / 목표 {man(kpi.goal)}{" "}
           <b className={kpi.goalMet ? "" : "text-signal"}>{kpi.goalMet ? "달성" : "미달"}</b>
         </span>
-      </div>
+      </RateLine>
 
       <div className="mb-8 grid gap-8 md:grid-cols-2">
         <section>
@@ -104,9 +104,10 @@ export function MonthView() {
               <TableRow>
                 <TableHead>항목</TableHead>
                 <TableHead className="text-right">지출</TableHead>
-                <TableHead className="text-right">예산</TableHead>
+                {/* 좁은 화면에서는 예산 칸을 빼고 지출 아래 작은 글자로 보여 준다(표가 옆으로 넘치지 않게) */}
+                <TableHead className="text-right max-sm:hidden">예산</TableHead>
                 <TableHead className="text-right">남은 예산</TableHead>
-                <TableHead className="text-right">전월 대비</TableHead>
+                <TableHead className="text-right max-sm:hidden">전월 대비</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -115,22 +116,31 @@ export function MonthView() {
                   <TableCell>
                     {b.name}
                     <Meter ratio={b.budget ? b.spent / b.budget : b.spent ? 1 : 0} />
+                    {b.prevSpent > 0 && (
+                      <div className="mt-1 text-[11px] sm:hidden">
+                        <DiffAmount diff={b.spent - b.prevSpent} />
+                      </div>
+                    )}
                   </TableCell>
-                  <TableCell className="num text-right">{won(b.spent)}</TableCell>
                   <TableCell className="num text-right">
+                    {won(b.spent)}
+                    <div className="text-[11px] text-mut sm:hidden">/ {won(b.budget)}</div>
+                  </TableCell>
+                  <TableCell className="num text-right max-sm:hidden">
                     {won(b.budget)}
                     {b.budgetSource === "override" && <div className="text-[11px] text-mut">이 달만</div>}
                   </TableCell>
-                  <TableCell className={cn("num text-right", b.remaining < 0 && "font-bold text-signal")}>
-                    {b.budget ? won(b.remaining) : "–"}
+                  <TableCell className="text-right">
+                    <BudgetLeft budget={b.budget} remaining={b.remaining} />
                   </TableCell>
-                  <TableCell className="num text-right">
-                    {b.prevSpent ? `${b.spent >= b.prevSpent ? "▲" : "▼"} ${won(Math.abs(b.spent - b.prevSpent))}` : "–"}
-                  </TableCell>
+                  <TableCell className="text-right max-sm:hidden">{b.prevSpent ? <DiffAmount diff={b.spent - b.prevSpent} /> : "–"}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
+          <p className="mt-2 text-[13px] text-mut">
+            전월 대비: <b className="text-signal">▲</b> 더 씀 · <b className="text-blue">▼</b> 덜 씀 · 예산을 넘으면 <b className="text-signal">빨간 막대</b>와 초과 배지
+          </p>
         </section>
       </div>
 

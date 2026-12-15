@@ -67,6 +67,6 @@ function TabsContent({
 
 /** 탭 모양 클래스 — next/link로 화면을 이동하는 탭(TopTabs)에서 같은 모양을 쓰려고 내보낸다 */
 const tabTriggerClass =
-  "-mb-0.5 inline-flex min-h-11 flex-none items-center border-b-4 border-transparent px-4 font-bold whitespace-nowrap text-mut no-underline hover:text-ink aria-[current=page]:border-signal aria-[current=page]:text-ink"
+  "-mb-0.5 inline-flex min-h-11 flex-none items-center border-b-4 border-transparent px-3 font-bold whitespace-nowrap text-mut no-underline sm:px-4 hover:text-ink aria-[current=page]:border-signal aria-[current=page]:text-ink"
 
 export { Tabs, TabsList, TabsTrigger, TabsContent, tabTriggerClass }

@@ -1,0 +1,354 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.CategoryMapper">
+
+    <!-- 분류 트리: 대분류 순서 → 소분류 순서, 소분류별 내역 건수(숨김·이체는 소분류가 없어 자연히 빠짐) -->
+    <select id="selectTree" resultType="io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.CategoryMapper$TreeRow">
+   SELECT B.id                     AS group_id
+        , B.name                   AS group_name
+        , B.type::text             AS group_type
+        , B.is_protected           AS group_protected
+        , A.id
+        , A.name
+        , A.nature::text           AS nature
+        , A.is_settlement          AS settlement
+        , COALESCE(C.cnt, 0)::int  AS count
+     FROM CATEGORY        A
+     JOIN CATEGORY_GROUP  B
+       ON A.group_id = B.id
+LEFT JOIN ( SELECT T.category_id
+                 , COUNT(*)  AS cnt
+              FROM TRANSACTIONS  T
+             WHERE 1=1
+               AND T.ledger_id = #{ledgerId}
+               AND T.category_id IS NOT NULL
+             GROUP
+                BY T.category_id
+          )               C
+       ON C.category_id = A.id
+    WHERE 1=1
+      AND B.ledger_id = #{ledgerId}
+    ORDER
+       BY B.sort_order ASC
+        , B.name ASC
+        , A.sort_order ASC
+        , A.name ASC
+    </select>
+
+    <!-- ===== 대분류 ===== -->
+
+    <select id="selectGroups" resultType="io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.CategoryMapper$GroupRow">
+   SELECT A.id
+        , A.name
+        , A.type::text  AS type
+        , A.is_protected
+     FROM CATEGORY_GROUP  A
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+    ORDER
+       BY A.sort_order ASC
+        , A.name ASC
+    </select>
+
+    <select id="selectGroup" resultType="io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.CategoryMapper$GroupRow">
+   SELECT A.id
+        , A.name
+        , A.type::text  AS type
+        , A.is_protected
+     FROM CATEGORY_GROUP  A
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.id = #{id}
+    </select>
+
+    <select id="countGroupName" resultType="int">
+   SELECT COUNT(*)
+     FROM CATEGORY_GROUP  A
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.name = #{name}
+    <if test="exceptId != null">
+      AND A.id <![CDATA[<>]]> #{exceptId}
+    </if>
+    </select>
+
+    <select id="selectMaxGroupSort" resultType="int">
+   SELECT COALESCE(MAX(A.sort_order), -1)
+     FROM CATEGORY_GROUP  A
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+    </select>
+
+    <insert id="insertGroup">
+   INSERT
+     INTO CATEGORY_GROUP
+        ( id
+        , ledger_id
+        , name
+        , type
+        , is_protected
+        , sort_order
+        )
+   VALUES
+        ( #{id}
+        , #{ledgerId}
+        , #{name}
+        , CAST(#{type} AS group_type)
+        , FALSE
+        , #{sortOrder}
+        )
+    </insert>
+
+    <update id="updateGroupName">
+   UPDATE CATEGORY_GROUP  A
+      SET name = #{name}
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.id = #{id}
+      AND A.is_protected = FALSE
+    </update>
+
+    <update id="updateGroupSort">
+   UPDATE CATEGORY_GROUP  A
+      SET sort_order = #{sortOrder}
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.id = #{id}
+    </update>
+
+    <select id="countGroupTransactions" resultType="int">
+   SELECT COUNT(*)
+     FROM TRANSACTIONS  A
+     JOIN CATEGORY      B
+       ON A.category_id = B.id
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND B.group_id = #{groupId}
+    </select>
+
+    <select id="countGroupRecurring" resultType="int">
+   SELECT COUNT(*)
+     FROM RECURRING_ITEM  A
+     JOIN CATEGORY        B
+       ON A.category_id = B.id
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND B.group_id = #{groupId}
+    </select>
+
+    <insert id="copyGroupViewFilters">
+   INSERT
+     INTO SAVED_VIEW_FILTER
+        ( view_id
+        , group_id
+        , category_id
+        )
+   SELECT A.view_id
+        , #{toGroupId}
+        , NULL
+     FROM SAVED_VIEW_FILTER  A
+    WHERE 1=1
+      AND A.group_id = #{fromGroupId}
+      AND A.category_id IS NULL
+      AND NOT EXISTS ( SELECT 1
+                         FROM SAVED_VIEW_FILTER  B
+                        WHERE 1=1
+                          AND B.view_id = A.view_id
+                          AND B.group_id = #{toGroupId}
+                          AND B.category_id IS NULL
+                     )
+    </insert>
+
+    <delete id="deleteGroupCategories">
+   DELETE
+     FROM CATEGORY  A
+    WHERE 1=1
+      AND A.group_id = #{groupId}
+      AND EXISTS ( SELECT 1
+                     FROM CATEGORY_GROUP  B
+                    WHERE 1=1
+                      AND B.id = A.group_id
+                      AND B.ledger_id = #{ledgerId}
+                 )
+    </delete>
+
+    <delete id="deleteGroup">
+   DELETE
+     FROM CATEGORY_GROUP  A
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.id = #{id}
+      AND A.is_protected = FALSE
+    </delete>
+
+    <!-- ===== 소분류 ===== -->
+
+    <select id="selectCategory" resultType="io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.CategoryMapper$CategoryRow">
+   SELECT A.id
+        , A.group_id
+        , B.type::text    AS group_type
+        , A.name
+        , A.nature::text  AS nature
+     FROM CATEGORY        A
+     JOIN CATEGORY_GROUP  B
+       ON A.group_id = B.id
+    WHERE 1=1
+      AND B.ledger_id = #{ledgerId}
+      AND A.id = #{id}
+    </select>
+
+    <select id="selectCategories" resultType="io.github.jonghwanwon.budgetminister.infra.persistence.mybatis.CategoryMapper$CategoryRow">
+   SELECT A.id
+        , A.group_id
+        , B.type::text    AS group_type
+        , A.name
+        , A.nature::text  AS nature
+     FROM CATEGORY        A
+     JOIN CATEGORY_GROUP  B
+       ON A.group_id = B.id
+    WHERE 1=1
+      AND B.ledger_id = #{ledgerId}
+      AND A.group_id = #{groupId}
+    ORDER
+       BY A.sort_order ASC
+        , A.name ASC
+    </select>
+
+    <select id="countCategoryName" resultType="int">
+   SELECT COUNT(*)
+     FROM CATEGORY  A
+    WHERE 1=1
+      AND A.group_id = #{groupId}
+      AND A.name = #{name}
+    <if test="exceptId != null">
+      AND A.id <![CDATA[<>]]> #{exceptId}
+    </if>
+    </select>
+
+    <select id="selectMaxCategorySort" resultType="int">
+   SELECT COALESCE(MAX(A.sort_order), -1)
+     FROM CATEGORY  A
+    WHERE 1=1
+      AND A.group_id = #{groupId}
+    </select>
+
+    <insert id="insertCategory">
+   INSERT
+     INTO CATEGORY
+        ( id
+        , group_id
+        , name
+        , nature
+        , sort_order
+        )
+   VALUES
+        ( #{id}
+        , #{groupId}
+        , #{name}
+        , CAST(#{nature} AS nature)
+        , #{sortOrder}
+        )
+    </insert>
+
+    <update id="updateCategoryName">
+   UPDATE CATEGORY  A
+      SET name = #{name}
+    WHERE 1=1
+      AND A.id = #{id}
+    </update>
+
+    <update id="updateCategoryNature">
+   UPDATE CATEGORY  A
+      SET nature = CAST(#{nature} AS nature)
+    WHERE 1=1
+      AND A.id = #{id}
+    </update>
+
+    <update id="updateCategorySort">
+   UPDATE CATEGORY  A
+      SET sort_order = #{sortOrder}
+    WHERE 1=1
+      AND A.id = #{id}
+    </update>
+
+    <delete id="deleteCategory">
+   DELETE
+     FROM CATEGORY  A
+    WHERE 1=1
+      AND A.id = #{id}
+    </delete>
+
+    <select id="countTransactions" resultType="int">
+   SELECT COUNT(*)
+     FROM TRANSACTIONS  A
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.category_id = #{categoryId}
+    </select>
+
+    <select id="countRecurring" resultType="int">
+   SELECT COUNT(*)
+     FROM RECURRING_ITEM  A
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.category_id = #{categoryId}
+    </select>
+
+    <update id="updateTransactionNature">
+   UPDATE TRANSACTIONS  A
+      SET nature     = CAST(#{to} AS nature)
+        , updated_by = #{userId}
+        , updated_at = now()
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.category_id = #{categoryId}
+      AND A.nature = CAST(#{from} AS nature)
+    </update>
+
+    <update id="moveTransactions">
+   UPDATE TRANSACTIONS  A
+      SET category_id = #{to}
+    <if test="nature != null">
+        , nature      = CAST(#{nature} AS nature)
+    </if>
+        , updated_by  = #{userId}
+        , updated_at  = now()
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.category_id = #{from}
+    </update>
+
+    <update id="moveRules">
+   UPDATE CLASSIFICATION_RULE  A
+      SET category_id = #{to}
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.category_id = #{from}
+    </update>
+
+    <update id="moveRecurring">
+   UPDATE RECURRING_ITEM  A
+      SET category_id = #{to}
+    WHERE 1=1
+      AND A.ledger_id = #{ledgerId}
+      AND A.category_id = #{from}
+    </update>
+
+    <insert id="copyViewFilters">
+   INSERT
+     INTO SAVED_VIEW_FILTER
+        ( view_id
+        , group_id
+        , category_id
+        )
+   SELECT A.view_id
+        , #{toGroupId}
+        , #{to}
+     FROM SAVED_VIEW_FILTER  A
+    WHERE 1=1
+      AND A.category_id = #{from}
+       ON CONFLICT
+       DO NOTHING
+    </insert>
+
+</mapper>

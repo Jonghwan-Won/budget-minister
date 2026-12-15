@@ -287,7 +287,11 @@ export interface CategoryGroupTree {
   id: string;
   name: string;
   type: GroupType;
-  categories: { id: string; name: string; nature: Nature }[];
+  /** 수입·저축성지출: 이름 변경·삭제 불가 */
+  isProtected: boolean;
+  /** 소분류 내역 수 합 */
+  count: number;
+  categories: { id: string; name: string; nature: Nature; settlement: boolean; count: number }[];
 }
 
 // ---------- 실제 집계 API (/reports/*, 개인 가계부만 — 예산·정기 항목·메모는 해당 기능 때 추가) ----------

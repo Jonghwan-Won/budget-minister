@@ -1,7 +1,25 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
-import { BarList, KpiRow, KpiSummary, MemberBadge, Meter, NatureChip, SectionTitle, SharedMark } from "@/components/kit";
+import { AppHeader } from "@/components/AppHeader";
+import {
+  BarList,
+  BudgetLeft,
+  CalendarLegend,
+  DiffAmount,
+  KeptText,
+  KpiRow,
+  KpiSummary,
+  MemberBadge,
+  Meter,
+  NatureChip,
+  RateLine,
+  SectionTitle,
+  SharedMark,
+  yearHeadline,
+} from "@/components/kit";
+import { TopTabs } from "@/components/TopTabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -16,17 +34,17 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
-import { man, won } from "@/lib/money";
+import { man, pct, signedMan, won } from "@/lib/money";
 
 // 공통 UI 살아 있는 견본. 규칙 설명은 frontend/UI_GUIDE.md, 여기서는 실제 모양을 확인한다.
 // 새 공통 부품을 만들거나 바꾸면 이 화면에도 견본을 추가한다.
 
 const COLORS = [
   ["--bg", "bg-background", "바탕"],
-  ["--ink", "bg-ink", "글자·괘선·저축성·주 버튼"],
+  ["--ink", "bg-ink", "글자·괘선·저축성·주 버튼·포커스 외곽선"],
   ["--mut", "bg-mut", "보조 글자"],
   ["--soft", "bg-soft", "칸 배경·hover"],
-  ["--red", "bg-signal", "변동지출·초과·포커스·강조"],
+  ["--red", "bg-signal", "변동지출·예산 초과·적자·더 쓴 지출(▲)·선택 탭 밑줄"],
   ["--fix", "bg-fixed", "고정지출"],
   ["--grey", "bg-grey", "얇은 구분선·수입"],
   ["--ok", "bg-ok", "완료 표시(토스트 체크)에만"],
@@ -41,9 +59,27 @@ const GUIDE_GROUPS: [string, string[]][] = [
 ];
 const GUIDE_CATEGORIES = GUIDE_GROUPS.flatMap(([g, cs]) => cs.map((c) => ({ value: `${g}/${c}`, label: `${g} › ${c}`, group: g })));
 
-function Spec({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
+/** 목차 — Spec의 id와 맞춘다 */
+const SECTIONS: [string, string][] = [
+  ["frame", "화면 틀"],
+  ["colors", "색상"],
+  ["red", "빨강 쓰는 법"],
+  ["type", "글자"],
+  ["wrap", "줄바꿈·모바일"],
+  ["button", "Button"],
+  ["input", "입력"],
+  ["choose", "고르기"],
+  ["badge", "배지·칩"],
+  ["numbers", "숫자 조각"],
+  ["money", "적자·비율 문구"],
+  ["table", "표"],
+  ["state", "상태"],
+  ["confirm", "확인창"],
+];
+
+function Spec({ id, title, note, children }: { id: string; title: string; note?: string; children: React.ReactNode }) {
   return (
-    <section className="mb-12">
+    <section id={id} className="mb-12 scroll-mt-4">
       <SectionTitle note={note}>{title}</SectionTitle>
       {children}
     </section>
@@ -64,15 +100,61 @@ export function GuideView() {
   const [pick, setPick] = useState("");
 
   return (
-    <div className="band">
-      <header className="mb-10 border-t-[10px] border-line pt-4">
-        <h1 className="m-0 text-[clamp(30px,5vw,48px)] leading-[1.05] font-black tracking-tight">UI 가이드</h1>
-        <p className="text-mut">
-          공통 부품과 화면 규칙의 견본. 규칙 전문은 <code>frontend/UI_GUIDE.md</code>. 개발 중에만 열린다.
-        </p>
-      </header>
+    <>
+      <AppHeader
+        meta={[<b key="g" className="text-ink">UI 가이드</b>, "공통 부품 견본", "개발 중에만 열림"]}
+        actions={
+          <>
+            <Button asChild size="sm">
+              <Link href="/">내 가계부로</Link>
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link href="/demo">데모 보기</Link>
+            </Button>
+          </>
+        }
+      />
+      <div className="band">
+      <p className="mt-0 mb-4 text-[13px] text-mut">
+        규칙 전문은 <code>frontend/UI_GUIDE.md</code>. 제목 <b className="text-ink">가계부장관</b>을 누르면 첫 화면(내역)으로 돌아가요.
+      </p>
+      <nav aria-label="가이드 목차" className="mb-10 flex flex-wrap gap-x-4 gap-y-1 border-y-2 border-line py-2 text-sm">
+        {SECTIONS.map(([id, label]) => (
+          <a key={id} href={`#${id}`} className="inline-flex min-h-11 items-center font-bold text-mut no-underline hover:text-ink">
+            {label}
+          </a>
+        ))}
+      </nav>
 
-      <Spec title="색상 토큰" note="컴포넌트에 hex를 직접 쓰지 않는다 — 토큰 유틸만">
+      <Spec id="frame" title="화면 틀" note="AppHeader + TopTabs — 실제 화면·데모·이 가이드 공용">
+        <div className="border-2 border-grey">
+          <AppHeader
+            meta={["내 가계부", "로그인 전 로컬 모드", "이 PC에서만"]}
+            actions={
+              <>
+                <Button variant="outline" size="sm">
+                  데모 보기
+                </Button>
+                <Button variant="outline" size="sm">
+                  UI 가이드
+                </Button>
+              </>
+            }
+          >
+            <TopTabs base="/demo" />
+          </AppHeader>
+        </div>
+        <ul className="mt-3 grid gap-1 text-[13px] text-mut">
+          <li>제목을 누르면 첫 화면으로(데모는 <code>home=&quot;/demo&quot;</code>). 정보 줄은 조각 배열 — 조각 사이에 ·, 좁으면 조각 단위로 줄바꿈.</li>
+          <li>오른쪽 버튼은 <code>Button size=&quot;sm&quot; variant=&quot;outline&quot;</code>, 주 동작 하나만 검정 채움. UI 가이드 바로가기는 개발 서버에서만 보인다.</li>
+          <li>탭: 640px 미만은 짧은 이름(<code>short</code>: 항목 관리 → 항목, 엑셀 가져오기 → 가져오기). 그래도 넘치면 가려진 쪽 끝을 흐리게 덮어 밀 수 있음을 보인다.</li>
+        </ul>
+        <Code>{`<AppHeader meta={["내 가계부", "로그인 전 로컬 모드"]} actions={<Button size="sm" variant="outline" asChild>…</Button>}>
+  <TopTabs tabs={[{ href: "/import", label: "엑셀 가져오기", short: "가져오기" }]} />
+</AppHeader>`}</Code>
+      </Spec>
+
+      <Spec id="colors" title="색상 토큰" note="컴포넌트에 hex를 직접 쓰지 않는다 — 토큰 유틸만">
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {COLORS.map(([token, cls, use]) => (
             <div key={token} className="flex items-center gap-3 border-b border-grey py-2">
@@ -88,7 +170,64 @@ export function GuideView() {
         </div>
       </Spec>
 
-      <Spec title="글자" note="본문 Noto Sans KR · 숫자 Archivo(.num)">
+      <Spec id="red" title="빨강 쓰는 법" note="같은 빨강이라도 모양을 달리해 '보통 지출'과 '위험'을 구분한다">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>상태</TableHead>
+              <TableHead>표현</TableHead>
+              <TableHead className="text-right">견본</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <TableRow>
+              <TableCell>보통 변동지출</TableCell>
+              <TableCell className="text-mut">빨간 숫자</TableCell>
+              <TableCell className="num text-right text-signal">−{won(12_000)}</TableCell>
+            </TableRow>
+            <TableRow>
+              <TableCell>예산 초과</TableCell>
+              <TableCell className="text-mut">빨간 채움 배지 + 흰 숫자 + &ldquo;초과&rdquo;, 빨간 막대</TableCell>
+              <TableCell className="text-right">
+                <BudgetLeft budget={300_000} remaining={-45_000} />
+              </TableCell>
+            </TableRow>
+            <TableRow>
+              <TableCell>적자</TableCell>
+              <TableCell className="text-mut">빼기 기호(−) + &ldquo;적자&rdquo; 글자</TableCell>
+              <TableCell className="text-right">
+                <KeptText kept={-2_360_000} />
+              </TableCell>
+            </TableRow>
+            <TableRow>
+              <TableCell>전월 대비</TableCell>
+              <TableCell className="text-mut">▲ 빨강(더 씀) / ▼ 파랑(덜 씀) — 기호와 색을 함께</TableCell>
+              <TableCell className="text-right">
+                <DiffAmount diff={65_932} /> <DiffAmount diff={-12_000} />
+              </TableCell>
+            </TableRow>
+            <TableRow>
+              <TableCell>선택 상태</TableCell>
+              <TableCell className="text-mut">검정 굵은 글자 + 빨간 밑줄(탭)</TableCell>
+              <TableCell className="text-right">
+                <span className="inline-block border-b-4 border-signal px-2 font-bold">월간</span>
+              </TableCell>
+            </TableRow>
+            <TableRow>
+              <TableCell>포커스</TableCell>
+              <TableCell className="text-mut">검정 3px 외곽선(빨강 아님) — Tab 키로 확인</TableCell>
+              <TableCell className="text-right">
+                <Button size="sm" variant="outline">
+                  Tab으로 와 보기
+                </Button>
+              </TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>
+        <p className="mt-2 text-[13px] text-mut">빨강을 강조 문구나 hover 테두리에 쓰지 않는다. hover는 검정 외곽선·옅은 회색 배경.</p>
+      </Spec>
+
+      <Spec id="type" title="글자" note="본문 Noto Sans KR · 숫자 Archivo(.num)">
         <div className="grid gap-3">
           <div className="text-[clamp(30px,5vw,48px)] leading-[1.05] font-black">화면 제목 30–48px</div>
           <h3 className="section-title">섹션 제목 18px · 위 2px 괘선 (SectionTitle)</h3>
@@ -102,7 +241,29 @@ export function GuideView() {
         </div>
       </Spec>
 
-      <Spec title="Button" note="최소 높이 44px · 2px 테두리 · 모서리 0">
+      <Spec id="wrap" title="줄바꿈·모바일" note="폭 360px에서 가로 스크롤 없음 · 한글은 낱말 단위로 줄바꿈">
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="max-w-[200px] border-2 border-grey p-3 text-sm">
+            <b className="mb-1 block text-[13px] text-mut">기본(전역 keep-all)</b>
+            엑셀 파일을 자동 분류·검증한 뒤 반영해요.
+          </div>
+          <div className="max-w-[200px] border-2 border-grey p-3 text-sm [word-break:normal]">
+            <b className="mb-1 block text-[13px] text-mut">하지 않을 것(글자 단위)</b>
+            엑셀 파일을 자동 분류·검증한 뒤 반영해요.
+          </div>
+        </div>
+        <ul className="mt-3 grid gap-1 text-[13px] text-mut">
+          <li>
+            <code>body</code>에 <code>word-break: keep-all</code> + <code>overflow-wrap: break-word</code>. 낱말 중간에서 끊기면 안 되는 짧은 표시(배지·“그룹”)는{" "}
+            <code>whitespace-nowrap</code>.
+          </li>
+          <li>요약 숫자가 홀수 개면 모바일 2칸 격자에서 마지막 칸이 두 칸 폭(KpiRow가 알아서).</li>
+          <li>목록 화면 위 줄(월 선택·입력 버튼)은 모바일에서도 한 줄, 버튼은 짧은 이름(“+ 입력”).</li>
+          <li>옆으로 미는 칩·탭 줄은 스크롤바를 숨기고, 넘치면 끝을 흐리게.</li>
+        </ul>
+      </Spec>
+
+      <Spec id="button" title="Button" note="최소 높이 44px · 2px 테두리 · 모서리 0">
         <div className="flex flex-wrap items-center gap-3">
           <Button>저장</Button>
           <Button variant="outline">취소</Button>
@@ -125,7 +286,7 @@ export function GuideView() {
 <Button asChild><Link href="/ledger">내역</Link></Button> // 화면 이동은 Link`}</Code>
       </Spec>
 
-      <Spec title="입력" note="Field = 이름 + 칸 + 도움말/오류">
+      <Spec id="input" title="입력" note="Field = 이름 + 칸 + 도움말/오류">
         <div className="grid max-w-md gap-5">
           <Field label="분류 이름" htmlFor="g-name" help="대분류 안에서 겹치지 않게">
             <Input id="g-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 식비" />
@@ -165,7 +326,7 @@ export function GuideView() {
         </div>
       </Spec>
 
-      <Spec title="고르기" note="값 하나 고르기 2–4개 = Segmented · 5~20개 = Select · 긴 목록 = Combobox(초성 검색) · 내용 전환 = Tabs">
+      <Spec id="choose" title="고르기" note="값 하나 고르기 2–4개 = Segmented · 5~20개 = Select · 긴 목록 = Combobox(초성 검색) · 내용 전환 = Tabs">
         <Segmented
           value={scope}
           onChange={setScope}
@@ -201,7 +362,7 @@ export function GuideView() {
         </Tabs>
       </Spec>
 
-      <Spec title="배지·칩" note="누르지 않는 표시용. 누르는 건 Button/Segmented">
+      <Spec id="badge" title="배지·칩" note="누르지 않는 표시용. 누르는 건 Button/Segmented">
         <div className="flex flex-wrap items-center gap-2">
           <NatureChip nature="saving" />
           <NatureChip nature="fixed" />
@@ -211,7 +372,8 @@ export function GuideView() {
           <MemberBadge name="영희" />
           <SharedMark shared />
           <SharedMark shared={false} />
-          <Badge variant="signal">초과</Badge>
+          <Badge variant="signal">분류 필요</Badge>
+          <Badge variant="alert">45,000 초과</Badge>
           <Badge variant="muted">(나감)</Badge>
           <Button size="sm" variant="outline" className="rounded-full">
             모아보기 칩 (pill은 여기만)
@@ -219,14 +381,15 @@ export function GuideView() {
         </div>
       </Spec>
 
-      <Spec title="숫자 조각" note="kit.tsx — 계산은 서버, 화면은 표시만">
+      <Spec id="numbers" title="숫자 조각" note="kit.tsx — 계산은 서버, 화면은 표시만">
+        <p className="mb-2 text-[13px] text-mut">KpiRow — 5칸(연간). 모바일 2칸에서는 마지막 칸이 두 칸 폭</p>
         <KpiRow
-          cols={4}
           items={[
-            { label: "수입", value: man(5_200_000) },
-            { label: "고정", value: man(1_430_000) },
-            { label: "변동", value: man(1_870_000), tone: "red" },
-            { label: "모은 돈", value: man(1_900_000) },
+            { label: "수입", value: man(62_400_000) },
+            { label: "저축성지출", value: man(12_000_000) },
+            { label: "소비성지출", value: man(39_600_000), tone: "red" },
+            { label: "잔액", value: man(10_800_000) },
+            { label: "목표 달성", value: "7/12개월" },
           ]}
         />
         <p className="mb-2 text-[13px] text-mut">한 달 요약(월간·내역 위): KpiSummary — 수입 = 지출(고정 + 변동) + 모은 돈(저축성 + 잔액)</p>
@@ -257,16 +420,97 @@ export function GuideView() {
               { label: "식비", amount: 620_000 },
               { label: "생활용품", amount: 310_000 },
               { label: "교통", amount: 140_000 },
+              { label: "아주 긴 결제수단 이름(누르거나 올리면 전체)", amount: 90_000 },
             ]}
           />
-          <div>
-            <span className="text-[13px] text-mut">예산 대비 82%</span>
-            <Meter ratio={0.82} />
+          <div className="grid gap-3">
+            <div>
+              <span className="text-[13px] text-mut">예산 대비 82% — 검정</span>
+              <Meter ratio={0.82} />
+            </div>
+            <div>
+              <span className="text-[13px] text-mut">예산 대비 115% — 넘으면 빨강</span>
+              <Meter ratio={1.15} />
+            </div>
+            <div>
+              <span className="text-[13px] text-mut">달력 범례(CalendarLegend)</span>
+              <CalendarLegend />
+            </div>
           </div>
         </div>
       </Spec>
 
-      <Spec title="표" note="숫자 열은 오른쪽 정렬 + .num">
+      <Spec id="money" title="적자·비율 문구" note="음수를 '모았어요'로 읽히게 두지 않는다 · 비율에는 집계 기간을 붙인다">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>쓰지 않을 표시</TableHead>
+              <TableHead>바꾼 표시</TableHead>
+              <TableHead>부품</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <TableRow>
+              <TableCell className="text-mut line-through">-86만원씩 모았어요</TableCell>
+              <TableCell>{yearHeadline(2_400_000, -860_000)}</TableCell>
+              <TableCell><code>yearHeadline()</code></TableCell>
+            </TableRow>
+            <TableRow>
+              <TableCell className="text-mut line-through">모은 돈 -236만원</TableCell>
+              <TableCell>
+                <KeptText kept={-2_360_000} />
+              </TableCell>
+              <TableCell><code>KeptText</code> · KpiSummary</TableCell>
+            </TableRow>
+            <TableRow>
+              <TableCell className="text-mut line-through">남은 예산 -45,000</TableCell>
+              <TableCell>
+                <BudgetLeft budget={300_000} remaining={-45_000} />
+              </TableCell>
+              <TableCell><code>BudgetLeft</code></TableCell>
+            </TableRow>
+            <TableRow>
+              <TableCell className="text-mut line-through">+-86만원</TableCell>
+              <TableCell className="num">{signedMan(-860_000)}</TableCell>
+              <TableCell><code>signedMan()</code></TableCell>
+            </TableRow>
+            <TableRow>
+              <TableCell className="text-mut line-through">소비비율 15537%</TableCell>
+              <TableCell>수입 대비 소비 <b className="num">{pct(155.37)}</b> + 집계 기간·안내</TableCell>
+              <TableCell><code>pct()</code> · RateLine</TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>
+        <p className="mt-6 mb-2 text-[13px] text-mut">RateLine — 보통 달</p>
+        <RateLine period="12월 전체 집계" income={5_200_000} savingRate={0.365} consumptionRate={0.635}>
+          <span>
+            무지출 <b className="num">6일</b>
+          </span>
+        </RateLine>
+        <p className="mt-6 mb-2 text-[13px] text-mut">RateLine — 월초, 급여 전(쓴 돈이 수입의 1.5배 넘음)</p>
+        <RateLine period="12월 1~3일 집계(오늘까지)" income={20_000} savingRate={-154.37} consumptionRate={155.37} />
+        <p className="mt-6 mb-2 text-[13px] text-mut">RateLine — 수입 없음</p>
+        <RateLine period="12월 1~2일 집계(오늘까지)" income={0} savingRate={0} consumptionRate={0} />
+        <p className="mt-6 mb-2 text-[13px] text-mut">KpiSummary — 적자 달(모은 돈 → 적자, 빼기 기호)</p>
+        <KpiSummary
+          k={{
+            income: 3_000_000,
+            consumption: 4_860_000,
+            fixed: 1_430_000,
+            variable: 3_430_000,
+            saving: 500_000,
+            kept: -1_860_000,
+            balance: -2_360_000,
+            settlement: 0,
+            realIncome: 3_000_000,
+            realConsumption: 4_860_000,
+          }}
+          incomeSources={[{ label: "급여", amount: 3_000_000, settlement: false }]}
+          goal={{ amount: 2_500_000, met: false }}
+        />
+      </Spec>
+
+      <Spec id="table" title="표" note="숫자 열은 오른쪽 정렬 + .num">
         <Table>
           <TableHeader>
             <TableRow>
@@ -297,7 +541,7 @@ export function GuideView() {
         </Table>
       </Spec>
 
-      <Spec title="상태" note="문구는 04_화면설계서.md 8절">
+      <Spec id="state" title="상태" note="문구는 04_화면설계서.md 8절">
         <div className="grid gap-4">
           <Notice>합류 전 내역은 공유되지 않아요. 필요하면 설정에서 골라 반영할 수 있어요.</Notice>
           <Notice tone="signal">
@@ -317,7 +561,7 @@ export function GuideView() {
         </div>
       </Spec>
 
-      <Spec title="확인창" note="되돌리기 어려운 동작 전에만. 브라우저 confirm()/alert() 금지">
+      <Spec id="confirm" title="확인창" note="되돌리기 어려운 동작 전에만. 브라우저 confirm()/alert() 금지">
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="outline" onClick={() => setConfirmOpen(true)}>
             반영 확인 열기
@@ -348,6 +592,7 @@ export function GuideView() {
   title="식비 분류를 지울까요?" description="되돌릴 수 없어요."
   confirmLabel="삭제" destructive onConfirm={remove} />`}</Code>
       </Spec>
-    </div>
+      </div>
+    </>
   );
 }

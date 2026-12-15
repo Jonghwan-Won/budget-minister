@@ -38,14 +38,15 @@ export function ImportView() {
 
   return (
     <div className="band">
-      <div className="mb-5 grid grid-cols-3 border-t-4 border-line">
+      {/* 단계 표시: 좁은 화면에서는 글자를 줄이고 낱말 단위로만 줄바꿈 */}
+      <ol className="mb-5 grid list-none grid-cols-3 border-t-4 border-line p-0">
         {["파일 올리기", "자동 분류·검증", "반영"].map((s, i) => (
-          <div key={s} className={cn("py-2.5 pr-3", i <= 1 ? "text-ink" : "text-mut")}>
-            <b className="num block text-[26px]">{i + 1}</b>
+          <li key={s} className={cn("py-2.5 pr-2 text-[13px] leading-snug sm:pr-3 sm:text-base", i <= 1 ? "text-ink" : "text-mut")} aria-current={i === 1 ? "step" : undefined}>
+            <b className="num block text-[22px] sm:text-[26px]">{i + 1}</b>
             {s}
-          </div>
+          </li>
         ))}
-      </div>
+      </ol>
 
       <p className="mb-4 text-sm">
         내 뱅크샐러드 파일을 올려 주세요. 가져온 내역은 항상 <b>내 가계부</b>에 저장돼요.

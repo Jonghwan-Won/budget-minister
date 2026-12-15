@@ -5,7 +5,7 @@ Next.js 16 (App Router, TypeScript) · Node 26 · Yarn 4
 ```bash
 yarn install --immutable
 cp .env.example .env.local   # API_ORIGIN=http://localhost:8080
-yarn dev                     # http://localhost:3000  (/api/* → 백엔드로 프록시)
+yarn dev                     # http://127.0.0.1:3000 — 이 PC에서만 열림 (/api/* → 백엔드로 프록시)
 yarn test                    # Vitest
 yarn lint
 yarn build

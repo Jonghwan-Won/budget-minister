@@ -172,8 +172,8 @@ function Row({ t, showDate, onOpen }: { t: LedgerItem; showDate: boolean; onOpen
       )}
     >
       <span className="min-w-0">
-        <b className="block truncate font-medium">{t.description || "(내용 없음)"}</b>
-        <small className="block truncate text-xs text-mut">
+        <b className="block truncate font-medium" title={t.description}>{t.description || "(내용 없음)"}</b>
+        <small className="block truncate text-xs text-mut" title={[t.category ? `${t.category.groupName} › ${t.category.name}` : t.excludeReason, t.paymentMethod].filter(Boolean).join(" · ")}>
           {showDate && `${d.getMonth() + 1}/${d.getDate()} · `}
           {t.category ? `${t.category.groupName} › ${t.category.name}` : t.excludeReason}
           {t.paymentMethod && ` · ${t.paymentMethod}`}

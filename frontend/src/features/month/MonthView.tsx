@@ -6,7 +6,7 @@ import { ApiError, api } from "@/api/client";
 import type { LedgerItem, MonthList, ReportMonthly } from "@/api/types";
 import { MonthSelect, RecentMonthButton } from "@/components/filters";
 import { useCategories } from "@/components/CategorySelect";
-import { CalendarLegend, DayAmounts, DiffAmount, KpiSummary, SectionTitle } from "@/components/kit";
+import { CalendarLegend, DayAmounts, DiffAmount, KpiSummary, monthPeriod, RateLine, SectionTitle } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { EmptyState, LoadingState, Notice } from "@/components/ui/status";
 import { useToast } from "@/components/ui/toast";
@@ -126,8 +126,8 @@ export function MonthView() {
   return (
     <div className="band">
       {/* 위 줄은 내역 화면과 같은 틀(높이·간격)로 — 탭을 오갈 때 요약 위치가 움직이지 않게 */}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2.5">
+      <div className="mb-3 flex items-center justify-between gap-3 sm:mb-5">
+        <div className="flex min-w-0 gap-2 sm:gap-2.5">
           <MonthSelect months={months} value={month} onChange={changeMonth} />
           <RecentMonthButton months={months} value={month} onChange={changeMonth} />
         </div>
@@ -172,18 +172,18 @@ function MonthBody({ report, onOpen }: { report: ReportMonthly; onOpen: (t: Mont
   return (
     <>
       <KpiSummary k={k} incomeSources={report.incomeSources} goal={{ amount: goal, met: goalMet }} />
-      <div className="-mt-2 mb-8 flex flex-wrap gap-x-5 gap-y-1.5 border-t border-grey pt-2.5 text-sm">
-        <span>
-          저축비율 <b className="num">{Math.round(k.savingRate * 100)}%</b>
-        </span>
-        <span>
-          소비비율 <b className="num">{Math.round(k.consumptionRate * 100)}%</b>
-        </span>
+      <RateLine
+        className="-mt-2 mb-8"
+        period={monthPeriod(report.month, report.calendar)}
+        income={k.income}
+        savingRate={k.savingRate}
+        consumptionRate={k.consumptionRate}
+        note={k.settlement > 0 ? `비율은 정산·분담 ${man(k.settlement)} 제외 기준` : undefined}
+      >
         <span>
           무지출 <b className="num">{noSpendDays}일</b>
         </span>
-        {k.settlement > 0 && <span className="text-mut">비율은 정산·분담 {man(k.settlement)} 제외 기준</span>}
-      </div>
+      </RateLine>
 
       <div className="mb-8 grid gap-8 md:grid-cols-2">
         <section>
@@ -205,7 +205,7 @@ function MonthBody({ report, onOpen }: { report: ReportMonthly; onOpen: (t: Mont
                 onClick={() => onOpen({ type: "day", date: c.date })}
                 aria-label={`${Number(c.date.slice(5, 7))}월 ${Number(c.date.slice(8))}일 내역 보기`}
                 className={cn(
-                  "flex min-h-[62px] min-w-0 cursor-pointer flex-col p-1 text-left hover:outline-2 hover:-outline-offset-2 hover:outline-signal focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-ring disabled:cursor-default disabled:hover:outline-0",
+                  "flex min-h-[62px] min-w-0 cursor-pointer flex-col p-1 text-left hover:outline-2 hover:-outline-offset-2 hover:outline-ink focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-ring disabled:cursor-default disabled:hover:outline-0",
                   c.noSpend ? "bg-background outline-2 -outline-offset-2 outline-ink" : "bg-soft",
                   c.future && "opacity-40",
                 )}
