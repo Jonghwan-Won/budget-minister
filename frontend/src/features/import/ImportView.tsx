@@ -241,7 +241,7 @@ export function ImportView() {
           <div className="flex min-h-11 items-center gap-3 border-2 border-line py-1 pr-1 pl-4">
             <FileSpreadsheetIcon className="size-5 shrink-0" aria-hidden />
             <span className="min-w-0 flex-1">
-              <b className="block truncate font-bold">{fileName}</b>
+              <b className="block truncate font-bold" title={fileName}>{fileName}</b>
               <small className="text-xs text-mut">
                 전체 <span className="num">{rows.length.toLocaleString("ko-KR")}</span>건
               </small>
@@ -554,7 +554,7 @@ function PreviewRowView({
         {r.date.slice(5)} {r.time.slice(0, 5)}
       </TableCell>
       <TableCell className="max-w-[18em]">
-        <b className="block truncate font-medium">{r.description || "(내용 없음)"}</b>
+        <b className="block truncate font-medium" title={r.description}>{r.description || "(내용 없음)"}</b>
         <small className="text-xs text-mut">
           {r.raw.type}/{r.raw.cat}
           {r.paymentMethod && ` · ${r.paymentMethod}`}

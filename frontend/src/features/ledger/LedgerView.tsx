@@ -150,12 +150,15 @@ export function LedgerView() {
   const showCalendar = !!data && !!loaded && days.length > 0;
   return (
     <div className="band">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2.5">
+      {/* 모바일에서도 한 줄: 달력·목록이 빨리 보이게 위 줄을 줄바꿈하지 않고, 입력 버튼은 짧은 이름으로 */}
+      <div className="mb-3 flex items-center justify-between gap-2 sm:mb-5 sm:gap-3">
+        <div className="flex min-w-0 gap-2 sm:gap-2.5">
           <MonthSelect months={months} value={month} onChange={changeMonth} />
           <RecentMonthButton months={months} value={month} onChange={changeMonth} />
         </div>
-        <Button onClick={() => setEditing("new")}>+ 직접 입력</Button>
+        <Button onClick={() => setEditing("new")} className="shrink-0">
+          + <span className="max-sm:hidden">직접 </span>입력
+        </Button>
       </div>
       {/* 위 요약(KpiSummary)은 월간과 겹쳐 잠시 숨기고 달력을 둔다(결정 2026-12-14). 다시 보이려면 아래 줄과 KpiSummary import, const s = data?.summary를 살린다
       {s && <KpiSummary k={s} incomeSources={s.incomeSources} />} */}
@@ -179,7 +182,8 @@ export function LedgerView() {
       ) : (
         days.map(([date, items]) => (
           <section key={date} id={`d-${date}`} className="mb-6">
-            <h3 className="section-title">{dayLabel(date)}</h3>
+            {/* 위 달력 아래 선과 겹쳐 이중선이 되지 않게 날짜 제목은 위 괘선 없이 */}
+            <h3 className="section-title border-t-0 pt-0">{dayLabel(date)}</h3>
             {items.map((t) => (
               <Row key={t.id} t={t} onOpen={() => setEditing(t)} />
             ))}
@@ -208,8 +212,8 @@ function Row({ t, onOpen }: { t: LedgerItem; onOpen: () => void }) {
     >
       <span className="num hidden text-[13px] text-mut sm:block">{t.time === "00:00:00" ? "" : t.time.slice(0, 5)}</span>
       <span className="min-w-0">
-        <b className="block truncate font-medium">{t.description || "(내용 없음)"}</b>
-        <small className="block truncate text-xs text-mut">
+        <b className="block truncate font-medium" title={t.description}>{t.description || "(내용 없음)"}</b>
+        <small className="block truncate text-xs text-mut" title={[t.category ? `${t.category.groupName} › ${t.category.name}` : t.excludeReason, t.paymentMethod].filter(Boolean).join(" · ")}>
           {t.category ? `${t.category.groupName} › ${t.category.name}` : t.excludeReason}
           {t.paymentMethod && ` · ${t.paymentMethod}`}
           {t.source === "manual" && " · 직접 입력"}
