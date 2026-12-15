@@ -6,7 +6,7 @@ import { ApiError, api } from "@/api/client";
 import type { LedgerItem, MonthList, ReportMonthly } from "@/api/types";
 import { useCategories } from "@/components/CategorySelect";
 import { MonthSelect, RecentMonthButton } from "@/components/filters";
-import { NatureChip } from "@/components/kit";
+import { ledgerRowCols, NatureChip } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { EmptyState, LoadingState, Notice } from "@/components/ui/status";
 import { useToast } from "@/components/ui/toast";
@@ -204,9 +204,10 @@ function Row({ t, onOpen }: { t: LedgerItem; onOpen: () => void }) {
       onClick={onOpen}
       aria-label={`${t.description || "내용 없음"} 고치기`}
       className={cn(
-        // 구분 칩·금액 칸 폭을 고정해 행마다 칩이 같은 자리에 오게 한다(금액은 천만 원대까지 한 줄).
-        // 좁은 화면에서는 내용 칸을 넓히려고 시각 칸을 뺀다
-        "grid min-h-11 w-full cursor-pointer grid-cols-[minmax(0,1fr)_3.6em_7.2em] sm:grid-cols-[3.6em_minmax(0,1fr)_3.6em_7.2em] items-center gap-2.5 border-b border-grey py-2 text-left hover:bg-soft focus-visible:outline-3 focus-visible:outline-ring",
+        // 칸 고정(kit ledgerRowCols): 구분 칩·금액 칸 폭을 고정해 행마다 칩이 같은 자리에 오게 한다(금액은 천만 원대까지 한 줄).
+        // 좁은 화면에서는 내용 칸을 넓히려고 시각 칸을 뺀다. 그룹 화면을 만들면 ledgerRowCols(true)로 사람 칸을 더한다
+        "grid min-h-11 w-full cursor-pointer items-center gap-2.5 border-b border-grey py-2 text-left hover:bg-soft focus-visible:outline-3 focus-visible:outline-ring",
+        ledgerRowCols(),
         transfer && "text-mut",
       )}
     >
