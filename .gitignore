@@ -26,7 +26,8 @@ desktop.ini
 *.iml
 **/.vscode/*
 !**/.vscode/extensions.json
-# Claude Code 개인 설정(settings.local.json은 위 *.local.* 로 이미 제외)
+# Claude Code 개인 설정(settings.local.json은 위 *.local.* 로 이미 제외, 미리보기 설정은 각자 PC용)
+.claude/launch.json
 
 # ---- Backend (Gradle / Java) ----
 .gradle/
